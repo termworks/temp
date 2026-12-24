@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>Configuration - desk</title>
+        <title>Configuration - temp</title>
 
 
         <!-- Custom HTML head -->
@@ -120,7 +120,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">desk</h1>
+                    <h1 class="menu-title">temp</h1>
 
                     <div class="right-buttons">
                         <a href="print.html" title="Print this book" aria-label="Print this book">
@@ -153,60 +153,59 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="configuration"><a class="header" href="#configuration">Configuration</a></h1>
-<p>desk embeds a Lua 5.4 interpreter and reads <code>$XDG_CONFIG_HOME/desk/init.lua</code> alongside runtimepath plugins and template manifests (<code>template.lua</code>).</p>
-<p>Every config file is a list of statements: assign settings onto <code>desk</code>, register resources and behaviour by calling functions, and return nothing. Unassigned keys are left alone so environment variables and CLI flags stay in control (<strong>CLI flags &gt; env vars &gt; <code>init.lua</code> &gt; defaults</strong>).</p>
-<p>Run <code>desk config init</code> to scaffold a starter <code>init.lua</code>, or <code>desk config check</code> to validate your config and see what loaded. Pass <code>--no-config</code> (or <code>DESK_NO_CONFIG=1</code>) to skip Lua config completely, or <code>--no-plugins</code> (<code>DESK_NO_PLUGINS=1</code>) to skip plugins.</p>
+<p><code>temp</code> embeds a Lua 5.4 interpreter and reads <code>$XDG_CONFIG_HOME/temp/init.lua</code> alongside template
+manifests (<code>template.lua</code>) and optional template logic sidecars (<code>init.lua</code>).</p>
+<p>Every config file is a list of statements: assign settings onto <code>temp</code>, register templates and
+hooks by calling functions, and return nothing. Unassigned keys are left alone so environment
+variables and CLI flags stay in control (<strong>CLI flags &gt; env vars &gt; <code>init.lua</code> &gt; defaults</strong>).</p>
+<p>Run <code>temp config init</code> to scaffold a starter <code>init.lua</code>, <code>temp config check</code> to validate it,
+<code>temp config edit</code> to open it in <code>$EDITOR</code>, or <code>temp config show</code> / <code>temp config path</code> to inspect
+active settings. Pass <code>--no-config</code> (or set <code>TEMP_NO_CONFIG=1</code>) to skip Lua config completely.</p>
 <h2 id="where-the-files-are"><a class="header" href="#where-the-files-are">Where the files are</a></h2>
-<div class="table-wrapper"><table><thead><tr><th>path</th><th>what it is</th></tr></thead><tbody>
-<tr><td><code>$XDG_CONFIG_HOME/desk/init.lua</code></td><td>your config: settings, colors, TUI keys, decor, registrars, hooks</td></tr>
-<tr><td><code>$XDG_CONFIG_HOME/desk/plugin/*.lua</code></td><td>auto-sourced plugins (alphabetical, text-only)</td></tr>
-<tr><td><code>$XDG_CONFIG_HOME/desk/lua/*.lua</code></td><td>Lua modules loaded via <code>require("...")</code></td></tr>
-<tr><td><code>$XDG_CONFIG_HOME/desk/pack/*/start/*/</code></td><td>neovim-style package plugins (<code>plugin/</code> + <code>lua/</code>)</td></tr>
-<tr><td><code>$XDG_CONFIG_HOME/desk/after/plugin/*.lua</code></td><td>overrides sourced last, after <code>init.lua</code></td></tr>
-<tr><td><code>$XDG_CONFIG_HOME/desk/templates/</code></td><td>your own template tree</td></tr>
-<tr><td><code>&lt;templates&gt;/&lt;name&gt;/template.lua</code></td><td>a template describing itself</td></tr>
+<div class="table-wrapper"><table><thead><tr><th>Path</th><th>What it is</th></tr></thead><tbody>
+<tr><td><code>$XDG_CONFIG_HOME/temp/init.lua</code></td><td>your config: preferences, colors, TUI settings, template overrides, hooks</td></tr>
+<tr><td><code>$XDG_CONFIG_HOME/temp/lua/*.lua</code></td><td>Lua modules loaded via <code>require("...")</code></td></tr>
+<tr><td><code>~/.local/share/temp/</code></td><td>unified store (<code>templates/</code>, <code>agents/</code>, <code>skills/</code>, <code>rules/</code>, <code>.local/</code>)</td></tr>
+<tr><td><code>&lt;templates&gt;/&lt;name&gt;/template.lua</code></td><td>template manifest declaring metadata and flavours</td></tr>
+<tr><td><code>&lt;templates&gt;/&lt;name&gt;/init.lua</code></td><td>optional template check / file-filter sidecar</td></tr>
 </tbody></table>
 </div>
-<p>Runtimepath roots are searched least-specific first: <code>&lt;binary&gt;/../share/desk</code>, <code>$XDG_DATA_HOME/desk</code>, and <code>$XDG_CONFIG_HOME/desk</code>. A syntax or runtime error in <code>init.lua</code> is fatal and names file and line; an error inside a plugin or hook is reported to stderr and the rest continue.</p>
-<p>Templates are <strong>not</strong> carried inside the binary — a fresh install has none until a tree is
-reachable. A desk checkout keeps everything that belongs in the config directory under <code>config/</code>,
-and <code>make configs</code> installs it — <code>config/*</code> becomes <code>~/.config/desk/*</code>:</p>
-<pre><code class="language-sh">make configs                   # config/ -&gt; $XDG_CONFIG_HOME/desk
-make configs --dest=/opt/desk
-</code></pre>
-<p>It mirrors each bundled template individually, so a template of your own sitting in that directory
-is left alone rather than deleted.</p>
+<p>A syntax or runtime error in <code>init.lua</code> is fatal and names the file and line.</p>
+<h2 id="environment-variables"><a class="header" href="#environment-variables">Environment variables</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Variable</th><th>Purpose</th></tr></thead><tbody>
+<tr><td><code>TEMP_DATA</code></td><td>Override the unified store path (default <code>$XDG_DATA_HOME/temp</code> or <code>~/.local/share/temp</code>)</td></tr>
+<tr><td><code>TEMP_TEMPLATE_DIR</code></td><td>Additional template root directory</td></tr>
+<tr><td><code>TEMP_SKILL_TARGETS</code></td><td>Colon-separated list of skill symlink target directories</td></tr>
+<tr><td><code>TEMP_ASSETS_DIR</code></td><td>Override bundled assets directory (templates, starter agents, starter skills)</td></tr>
+<tr><td><code>TEMP_NO_CONFIG</code></td><td>Skip loading <code>~/.config/temp/init.lua</code> when non-empty</td></tr>
+<tr><td><code>TEMP_LUA</code></td><td>Build-time path to static musl Lua libraries (used by <code>oslo make build</code>)</td></tr>
+</tbody></table>
+</div>
 <h2 id="template-roots"><a class="header" href="#template-roots">Template roots</a></h2>
-<p>Every one of these is searched, <strong>least specific first</strong>, and a later root overrides an earlier one
-by name:</p>
-<pre><code>&lt;binary&gt;/../share/desk/templates
-&lt;binary&gt;/templates
-./templates
-&lt;data dir&gt;/templates
-$XDG_CONFIG_HOME/desk/templates      ← yours, wins
+<p>Templates are <strong>not</strong> carried inside the binary. A <code>temp</code> checkout keeps bundled templates under
+<code>config/templates/</code>, and <code>oslo make configs</code> (or <code>oslo make install</code>) mirrors <code>config/</code> into
+<code>$XDG_CONFIG_HOME/temp/</code>:</p>
+<pre><code class="language-sh">oslo make configs                   # config/ -&gt; $XDG_CONFIG_HOME/temp
+oslo make configs --dest=/opt/temp
 </code></pre>
-<p><code>$DESK_TEMPLATE_DIR</code> is the exception: set it and <em>only</em> that tree is used, which is what a
-reproducible build and a test both want.</p>
-<p>So your own tree looks like the bundled one:</p>
-<pre><code>~/.config/desk/templates/
-  common/flake.nix       layered over the bundled common/
-  go/template.lua        replaces the bundled "go" outright
-  mine/
-    template.lua
-    base/  flavours/uv/  flavours work here too
+<p>Each entry is mirrored individually so your own <code>init.lua</code> and custom templates are left untouched.</p>
+<p>Roots are searched in order, with later roots overriding earlier ones by name:</p>
+<pre><code class="language-text">$TEMP_TEMPLATE_DIR                   (when set)
+$TEMP_ASSETS_DIR/templates           (when set)
+&lt;binary&gt;/../share/temp/templates
+&lt;binary&gt;/config/templates
+./config/templates
+$TEMP_DATA/templates                 (store templates, wins)
 </code></pre>
-<h3 id="common-layers"><a class="header" href="#common-layers">common/ layers</a></h3>
+<p>Any template registered directly in <code>~/.config/temp/init.lua</code> takes precedence over manifest files.</p>
+<h3 id="common-layers"><a class="header" href="#common-layers"><code>common/</code> layers</a></h3>
 <p>A template is assembled by stacking <code>common/</code> → the template's own files → its flavour, each layer
-overwriting the last. Roots add one more dimension to that same stack: <strong>every</strong> root's <code>common/</code>
-applies, in search order.</p>
-<p>That means overriding one shared file is dropping one file. Put a <code>flake.nix</code> in
-<code>~/.config/desk/templates/common/</code> and it beats the bundled one, while <code>.gitignore</code>, <code>LICENSE</code>
-and <code>README.md</code> still come from the bundled tree.</p>
-<p>A <code>common/</code> is shared extras, not a requirement — a template that only has its own files works.</p>
+overwriting the last. Every searched root's <code>common/</code> applies in search order, so overriding a
+single shared file like <code>flake.nix</code> only requires placing that one file under <code>common/</code>.</p>
 <h2 id="declaring-a-template"><a class="header" href="#declaring-a-template">Declaring a template</a></h2>
-<pre><code class="language-lua">local desk = require("desk")
+<pre><code class="language-lua">local temp = require("temp")
 
-desk.template("go", {
+temp.template("go", {
   description = "Go CLI app with .make.lua, flake.nix, tests, and release hooks",
   language = "go",
   framework = "cli",
@@ -216,151 +215,122 @@ desk.template("go", {
             pkgs.gopls]],
 })
 </code></pre>
-<p>Adding a template is dropping a directory in. Nothing is recompiled.</p>
+<p>Adding a template is dropping a directory in — nothing is recompiled.</p>
 <h3 id="flavours"><a class="header" href="#flavours">Flavours</a></h3>
-<p>A flavour is a named variant: its own packages, and its own note about the environment it sets up.</p>
-<pre><code class="language-lua">desk.template("python", {
+<p>A flavour is a named variant with its own packages and environment note:</p>
+<pre><code class="language-lua">temp.template("python", {
   default_flavour = "nix",
   flavours = {
-    { name = "nix", nix_packages = [[…]], environment = "…from Nix directly." },
-    { name = "uv",  nix_packages = [[…]], environment = "…run `make setup`." },
+    { name = "nix", nix_packages = [[...]], environment = "...from Nix directly." },
+    { name = "uv",  nix_packages = [[...]], environment = "...run `make setup`." },
   },
 })
 </code></pre>
 <p>An array rather than a map, because the order is the order a listing shows and a manifest puts its
 default first.</p>
-<h2 id="your-own-config"><a class="header" href="#your-own-config">Your own config</a></h2>
-<pre><code class="language-lua">local desk = require("desk")
+<h2 id="your-own-initlua"><a class="header" href="#your-own-initlua">Your own <code>init.lua</code></a></h2>
+<pre><code class="language-lua">local temp = require("temp")
 
--- Core settings (env vars and CLI flags still override when set)
-desk.code_root = "~/code"
-desk.vault = "~/.local/share/desk/vault"
-desk.editor = "hx"
-desk.namespace = "termworks"
-desk.default_flavour = "uv"
+-- Core preferences (env vars and CLI flags still override when set)
+temp.code_root = "~/code"
+temp.editor = "hx"
+temp.default_flavour = "nix"
 
-desk.server.url = "https://desk.bresilla.com"
-desk.server.token = desk.sys.env("DESK_TOKEN")
-desk.skills.targets = { "~/.claude/skills", "~/.codex/skills", "~/.agents/skills" }
-desk.agents.tools = { "claude", "opencode", "gemini", "codex", "muse" }
-desk.ssh.username = "bresilla"
-desk.ssh.key = "~/.ssh/id_ed25519"
-desk.ssh.timeout_ms = 2000
+temp.skills.targets = {
+  "~/.claude/skills",
+  "~/.codex/skills",
+  "~/.agents/skills",
+  "~/.config/magi/skills",
+}
+temp.agents.tools = { "claude", "opencode", "gemini", "codex", "muse", "magi" }
 
 -- CLI &amp; TUI colors (256-color index, #rrggbb, or ANSI color name)
-desk.ui.colors.accent = "#a78bfa"
-desk.tui.colors.primary = "#a78bfa"
-desk.tui.colors.selected_bg = 237
-desk.tui.icons.projects = "◆"
-desk.tui.start_tab = "projects"
-desk.tui.tabs = { "projects", "tasks", "machines", "skills", "agents", "templates", "rsync" }
+temp.ui.colors.accent = "#a78bfa"
+temp.tui.colors.primary = "#a78bfa"
+temp.tui.colors.selected_bg = 237
+temp.tui.start_pillar = "templates" -- templates | agents | skills | rules
 
--- Delegate TUI chrome to pixy (gracefully falls back to built-in UI if unavailable)
-desk.tui.decor = {
+-- Optional TUI chrome delegation (falls back gracefully to built-in UI)
+temp.tui.decor = {
   exec = "pixy serve --stdio",
-  header = "desk.header",
-  footer = "desk.footer",
-  dialog = "desk.dialog",
-  empty = "desk.empty",
+  header = "temp.header",
+  footer = "temp.footer",
+  dialog = "temp.dialog",
+  empty = "temp.empty",
   refresh_ms = 250,
 }
 
--- Custom TUI keybindings (global or per-tab: string command, function handler, or false to disable)
-desk.tui.keys["ctrl+s"] = "sync"
-desk.tui.keys.tasks["ctrl+r"] = function(ctx)
-  return { cmd = "todo list --project " .. ctx.selected_name, quiet = false }
+-- Custom TUI keybindings (global or per-tab: templates, agents, skills, rules)
+temp.tui.keys["ctrl+s"] = "sync"
+temp.tui.keys.skills["ctrl+u"] = function(ctx)
+  return { cmd = "skill update " .. ctx.selected_name, quiet = false }
 end
-desk.tui.keys["d"] = false
-
--- Declarative registrars (keyed by name, overlaid onto TOML stores without mutating them)
-desk.machine("lab", {
-  username = "bresilla",
-  hosts = { "10.0.0.5:22:lan", { ip = "100.64.0.5", port = "22", iface = "netbird" } },
-  tags = { "gpu" },
-})
-
-desk.project("desk", {
-  path = "~/data/code/tools/desk",
-  namespace = "termworks",
-  language = "nim",
-})
-
-desk.rsync("desk-lab", {
-  project = "desk",
-  machine = "lab",
-  remote = "/srv/desk",
-  exclude = { ".git", "nimcache" },
-})
-
--- Lifecycle hooks (repeatable, run in registration order under pcall)
-desk.on.sync(function(ctx) desk.info("synced " .. ctx.host) end)
-desk.on.project_add(function(ctx) desk.info("added " .. ctx.name) end)
-desk.on.task(function(ctx) desk.info(ctx.action .. " #" .. ctx.number) end)
+temp.tui.keys["d"] = false
 </code></pre>
 <h3 id="host-helpers"><a class="header" href="#host-helpers">Host helpers</a></h3>
-<p><code>desk.sys</code> and <code>desk.fs</code> provide read-only machine queries (safe for dynamic theming, e.g. reading <code>~/.cache/lule/colors.json</code>):</p>
+<p><code>temp.sys</code> and <code>temp.fs</code> provide read-only machine queries (safe for dynamic theming, e.g. reading
+<code>~/.cache/lule/colors.json</code>):</p>
 <ul>
-<li><code>desk.sys.has(cmd)</code> — true when <code>cmd</code> is on <code>$PATH</code></li>
-<li><code>desk.sys.env(name)</code> — environment variable value or <code>nil</code></li>
-<li><code>desk.sys.expand(path)</code> — expand leading <code>~</code></li>
-<li><code>desk.sys.exists(path)</code> / <code>desk.fs.exists(path)</code></li>
-<li><code>desk.sys.read(path)</code> / <code>desk.fs.read(path)</code> — file text or <code>nil</code></li>
-<li><code>desk.sys.ls(dir)</code> / <code>desk.fs.ls(dir)</code> — sorted entry names</li>
-<li><code>desk.warn(msg)</code> / <code>desk.info(msg)</code></li>
+<li><code>temp.sys.has(cmd)</code> — true when <code>cmd</code> is on <code>$PATH</code></li>
+<li><code>temp.sys.env(name)</code> — environment variable value or <code>nil</code></li>
+<li><code>temp.sys.expand(path)</code> — expand leading <code>~</code></li>
+<li><code>temp.sys.exists(path)</code> / <code>temp.fs.exists(path)</code></li>
+<li><code>temp.sys.read(path)</code> / <code>temp.fs.read(path)</code> — file text or <code>nil</code></li>
+<li><code>temp.sys.ls(dir)</code> / <code>temp.fs.ls(dir)</code> — sorted entry names</li>
+<li><code>temp.warn(msg)</code> / <code>temp.info(msg)</code></li>
 </ul>
 <h3 id="template-overrides"><a class="header" href="#template-overrides">Template overrides</a></h3>
-<p><code>init.lua</code> overrides bundled template manifests: registering a name that already exists replaces it rather than adding a second.</p>
-<pre><code class="language-lua">local desk = require("desk")
+<p><code>init.lua</code> overrides discovered template manifests: registering a name that already exists replaces
+it rather than adding a second.</p>
+<pre><code class="language-lua">local temp = require("temp")
 
 -- replace a bundled template outright
-desk.template("go", { description = "my go template", language = "go" })
+temp.template("go", { description = "my go template", language = "go" })
 
 -- add one whose files live outside every root: an absolute dir is taken as written
-desk.template("paper", { description = "a LaTeX paper", dir = "/home/me/templates/paper" })
-</code></pre>
-<p>Overriding a name from <code>init.lua</code> without naming a <code>dir</code> keeps the files it did not mention: the
-directory is looked up across the roots, most specific first. So this replaces the description and
-still builds the bundled go template:</p>
-<pre><code class="language-lua">desk.template("go", { description = "my wording", language = "go" })
+temp.template("paper", { description = "a LaTeX paper", dir = "/home/me/templates/paper" })
 </code></pre>
 <h3 id="placeholders"><a class="header" href="#placeholders">Placeholders</a></h3>
-<p>Keyed by the token they replace. A value is a string, or a function of the apply context.</p>
-<pre><code class="language-lua">desk.placeholders["{{author}}"] = "bresilla"
-desk.placeholders["{{year}}"]   = function(ctx) return os.date("%Y") end
+<p>Keyed by the token they replace. A value is a string, or a function of the apply context
+(<code>template</code>, <code>flavour</code>, <code>name</code>, <code>path</code>):</p>
+<pre><code class="language-lua">temp.placeholders["{{author}}"] = "bresilla"
+temp.placeholders["{{year}}"]   = function(ctx) return os.date("%Y") end
 </code></pre>
-<p>Your tokens are applied before the built-in ones, so <code>{{name}}</code> can be redefined.</p>
-<p>The context carries <code>template</code>, <code>flavour</code>, <code>name</code> and <code>path</code>.</p>
-<h3 id="apply-handlers"><a class="header" href="#apply-handlers">Apply handlers</a></h3>
-<p>Registered rather than assigned into one hook field, so a config is as many small named functions
-as it wants.</p>
-<pre><code class="language-lua">desk.on.apply(function(ctx) print("made " .. ctx.name) end)
-desk.on.apply(function(ctx) os.execute("git -C " .. ctx.path .. " init -q") end)
+<p>Custom placeholders are applied before the built-in ones, so built-in tokens can be redefined.</p>
+<h3 id="checks-file-filters-and-apply-hooks"><a class="header" href="#checks-file-filters-and-apply-hooks">Checks, file filters, and apply hooks</a></h3>
+<p>Templates and <code>init.lua</code> can register repeatable hooks:</p>
+<pre><code class="language-lua">-- Warn or refuse before applying a template
+temp.on.check(function(ctx)
+  if not temp.sys.has("nix") then
+    temp.warn("nix is not installed")
+  end
+  -- return { refuse = "reason" } to abort apply
+end)
+
+-- Skip individual template files dynamically
+temp.on.file(function(ctx)
+  if ctx.flavour == "minimal" and ctx.file == "flake.nix" then
+    return { skip = true }
+  end
+end)
+
+-- Run after a template has been applied
+temp.on.apply(function(ctx)
+  temp.info("generated " .. ctx.name .. " at " .. ctx.path)
+end)
 </code></pre>
-<p>They run in registration order. <strong>One that raises is reported and the rest still run</strong> — a mistake
-in the third handler is not a reason to skip the fourth, which has nothing to do with it.</p>
+<p>Handlers run in registration order. If one raises an error, it is reported to stderr and the
+remaining handlers continue.</p>
 <h2 id="when-something-is-wrong"><a class="header" href="#when-something-is-wrong">When something is wrong</a></h2>
-<p>A config that cannot be read is fatal, and reported the way Lua wrote it:</p>
-<pre><code>desk config: /home/me/.config/desk/init.lua:6: syntax error near 'is'
+<p>A config file that cannot be read or parsed is fatal, reported with file and line:</p>
+<pre><code class="language-text">temp config: /home/me/.config/temp/init.lua:6: syntax error near 'is'
 </code></pre>
-<p>A template silently missing from the listing would read as "desk lost my template" rather than
-"line 6 has a typo", so desk stops instead.</p>
-<h2 id="desk-doctor"><a class="header" href="#desk-doctor"><code>desk doctor</code></a></h2>
-<pre><code class="language-sh">desk doctor              # the local setup
-desk doctor --machines   # and whether every registered machine answers
+<h2 id="temp-doctor"><a class="header" href="#temp-doctor"><code>temp doctor</code></a></h2>
+<pre><code class="language-sh">temp doctor
 </code></pre>
-<p>One command for "why is this not working". It checks the tools desk shells out to (nix, oslo, git,
-rsync, ssh, git-flow, git-rel), the git identity a new project needs to make its first commit, that
-each store file parses rather than merely exists, that a template root is reachable and its
-templates have their files, and whether the env hook is loaded in this shell.</p>
-<p>Every failure prints the command that fixes it. A diagnosis you have to go and interpret is a second
-problem, not a solution to the first:</p>
-<pre><code> ! git identity      no user.name or user.email
-     → git config --global user.email you@example.com
- ! env hook          not loaded in this shell
-     → add to your rc: eval "$(desk env hook bash)"
-</code></pre>
-<p>It exits non-zero only on a real failure; warnings are things to look at, not things that stopped
-working.</p>
+<p>Checks the tools <code>temp</code> relies on (<code>git</code>, <code>git-flow</code>), inspects the unified store (<code>templates</code>,
+<code>agents</code>, <code>skills</code>, and <code>rules</code> counts), and reports detected coding tools. Every warning or failure
+prints a concrete fix, and <code>temp doctor</code> exits non-zero only on a hard failure.</p>
 
                     </main>
 

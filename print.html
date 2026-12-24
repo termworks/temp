@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>desk</title>
+        <title>temp</title>
         <meta name="robots" content="noindex">
 
 
@@ -121,7 +121,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">desk</h1>
+                    <h1 class="menu-title">temp</h1>
 
                     <div class="right-buttons">
                         <a href="print.html" title="Print this book" aria-label="Print this book">
@@ -154,179 +154,90 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="introduction"><a class="header" href="#introduction">Introduction</a></h1>
-<p><code>desk</code> is a language-neutral development workflow CLI. It tracks projects,
-machines, reusable templates, and the local metadata needed to move
-between them quickly.</p>
-<p>The tool is implemented in Nim, but the product is not Nim-specific: projects
-can be Go, Rust, Nim, Python, Node, Zig, or anything else with a filesystem
-path.</p>
-<p>Core commands:</p>
+<p><code>temp</code> is a focused <strong>templates, coding agents, skills, and rules engine</strong>. It keeps your project
+scaffolding templates, canonical coding-agent profiles, reusable skills, and <code>AGENTS.md</code> rules in
+one plain-file store (<code>~/.local/share/temp</code>, or <code>$TEMP_DATA</code>) — with no database, no daemon, and no
+central server required.</p>
+<p>The tool is implemented in Nim with an embedded Lua 5.4 configuration and template runtime, and it
+is completely language-neutral: templates scaffold Go, Rust, Nim, Python, C, C++, Zig, OCaml, D,
+Haskell, Crystal, Vala, Odin, V, C3, Carbon, Mojo, or any custom stack you add.</p>
+<h2 id="core-commands"><a class="header" href="#core-commands">Core commands</a></h2>
 <ul>
-<li><code>desk project ...</code></li>
-<li><code>desk machine ...</code></li>
-<li><code>desk template ...</code></li>
-<li><code>desk data ...</code></li>
-<li><code>desk tui</code></li>
+<li><code>temp template ...</code> (<code>t</code>, <code>tpl</code>) — list, inspect, create, edit, install, seed, and apply templates</li>
+<li><code>temp new TEMPLATE TARGET [options]</code> — shortcut for <code>temp template apply</code></li>
+<li><code>temp agent ...</code> (<code>a</code>) — manage <code>AGENT.md</code> profiles and apply them across installed coding tools</li>
+<li><code>temp skill ...</code> (<code>sk</code>) — manage, install, update, and symlink <code>SKILL.md</code> bundles</li>
+<li><code>temp rule ...</code> (<code>r</code>) — manage global and named <code>AGENTS.md</code> standing rules</li>
+<li><code>temp search QUERY</code> (<code>find</code>) — full-text search across templates, agents, skills, and rules</li>
+<li><code>temp sync</code> — peer-to-peer store sync over <code>knot</code> QUIC pipes (<code>knot sync temp</code>)</li>
+<li><code>temp tui</code> — 4-tab terminal dashboard</li>
 </ul>
-<p>Running <code>desk</code> with no arguments opens the TUI.</p>
+<p>System utilities: <code>temp init</code>, <code>temp config</code>, <code>temp doctor</code>, and <code>temp completions</code>.</p>
+<p>Running <code>temp</code> with no arguments opens the TUI.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="installation"><a class="header" href="#installation">Installation</a></h1>
 <p>Build locally with the repo recipes (<code>.make.lua</code>, via <a href="https://github.com/termworks/oslo">oslo</a>):</p>
-<pre><code class="language-sh">make build
+<pre><code class="language-sh">nix develop .#ci
+oslo make build
 </code></pre>
-<p>The binary is written to <code>./desk</code>.</p>
+<p>(Inside an <code>oslo</code> prompt in the repository, <code>make</code> runs <code>oslo make</code> directly.)</p>
+<p>The static musl binary is written to <code>./temp</code>. For a faster dynamic build against the host libc
+while iterating, use <code>oslo make build-gnu</code>.</p>
 <p>Run the local verification gate:</p>
-<pre><code class="language-sh">make verify
-make build
-make clean
+<pre><code class="language-sh">oslo make verify
+oslo make build
+oslo make clean
 </code></pre>
-<p>Install into <code>~/.local/bin</code>:</p>
-<pre><code class="language-sh">make install
+<p>Install the binary into <code>~/.local/bin</code> and mirror bundled assets from <code>config/</code> into
+<code>~/.config/temp</code>:</p>
+<pre><code class="language-sh">oslo make install
 </code></pre>
-<div style="break-before: page; page-break-before: always;"></div><h1 id="projects"><a class="header" href="#projects">Projects</a></h1>
-<p>Projects are named paths with optional namespace, language, framework, tags,
-and timestamps.</p>
-<pre><code class="language-sh">desk project add api --path ~/code/api --language Go --tags service
-desk project list --json
-desk project info api
-desk project set api --framework cobra
-desk project discover ~/code --depth 2
-desk project import ~/code --dry-run
+<p>Initialize your unified store and seed the bundled templates, starter agents, and starter skills:</p>
+<pre><code class="language-sh">temp init --seed
 </code></pre>
-<h2 id="where-a-project-lives"><a class="header" href="#where-a-project-lives">Where a project lives</a></h2>
-<p>A project is registered with the machine it is on. Nothing changes for projects on this machine —
-they simply have no machine recorded — but once a project is somewhere else, every question about it
-has two halves, and the registry answers both.</p>
-<pre><code class="language-sh">desk project add api --path /srv/api --machine lab
-desk project set api --machine local        # move it back to this machine
-desk project list                           # the Machine column
-desk project list --machine lab             # only what is on lab
-desk project list --local
-desk machine list                           # every machine, and how many projects are on it
-</code></pre>
-<pre><code> Name   Username  Addresses           Tags  Projects  OS
- lab    tester    10.0.0.1:22:local   gpu   8         Ubuntu 26.04
- build  tester    10.0.0.2:22:local   None  0         unknown
- local  -         -                   None  9         this machine
-</code></pre>
-<p>There is no separate "hosts" registry — a machine is the host, and the project count is a column on
-it. This machine gets a <code>local</code> row even though it is not registered, because it holds projects too.
-A machine with none still gets a row: "nothing here yet" and "no such machine" are different
-answers, and only one of them means you have not run discovery.</p>
-<h3 id="names-are-qualified-by-machine"><a class="header" href="#names-are-qualified-by-machine">Names are qualified by machine</a></h3>
-<p>The same name on two machines is two projects — a <code>deploy</code> on the build server and a <code>deploy</code> here
-are not the same thing, and on a laptop that talks to five servers there will be several such pairs.
-So a project is addressed as <code>name</code>, or as <code>host:name</code> when the bare name is ambiguous:</p>
-<pre><code>$ desk where api
-'api' is on 2 machines: lab:api, local:api — name one of those instead
-</code></pre>
-<p>Both halves of that answer can be typed straight back in. <code>local:</code> names this machine.</p>
-<h2 id="finding-the-projects-on-a-machine"><a class="header" href="#finding-the-projects-on-a-machine">Finding the projects on a machine</a></h2>
-<pre><code class="language-sh">desk project discover ~/code --machine lab --depth 3        # look
-desk project discover ~/code --machine lab --register       # and keep
-desk project discover ~/code --all-machines --register
-desk project discover ~/code --register                     # this machine
-</code></pre>
-<p>One <code>find</code> per machine, run over ssh, all machines at once — a round trip per candidate directory
-would take minutes. It looks for the markers that mean "a project is here" (<code>.git</code>, <code>Cargo.toml</code>,
-<code>go.mod</code>, <code>*.nimble</code>, <code>pyproject.toml</code>, <code>v.mod</code>, <code>*.cabal</code>, <code>.make.lua</code> and the rest) and folds the
-several markers a polyglot project has into one entry.</p>
-<p>Without <code>--register</code> it prints what it found and keeps nothing, so a scan can be looked at before it
-becomes registry entries. Registration merges rather than replaces: re-running discovery is how the
-registry stays true, so it has to be safe to repeat, and a machine that is switched off does not
-lose its projects.</p>
-<h2 id="getting-into-a-project"><a class="header" href="#getting-into-a-project">Getting into a project</a></h2>
-<pre><code class="language-sh">desk ssh api                 # a shell in the project, wherever it is
-desk ssh lab:api             # …on that machine specifically
-desk ssh lab                 # just the machine
-desk ssh lab:api -- 'git status'
-desk ssh api --cd src        # start somewhere else
-desk where api               # print the path (local) or the ssh command (remote)
-</code></pre>
-<p><code>desk ssh</code> takes a machine or a project. On a remote project it opens a login shell already inside
-the directory — one lookup and one <code>cd</code>, and it is the same command whether the project turns out to
-be here or three machines away. On a local project it is a shell in that directory.</p>
-<p>A bare name is read as a machine first, since <code>desk ssh lab</code> reads as a machine; <code>--project</code> says
-otherwise and <code>host:name</code> is never ambiguous.</p>
-<p><code>desk where</code> prints instead of entering, which is what a shell function wants:</p>
-<pre><code class="language-sh">cd "$(desk where api)"       # for a local project
-</code></pre>
-<h2 id="what-is-uncommitted-everywhere"><a class="header" href="#what-is-uncommitted-everywhere">What is uncommitted, everywhere</a></h2>
-<pre><code class="language-sh">desk status                  # only what needs attention
-desk status --all            # including the clean ones
-desk status --machine lab
-desk status --local
-</code></pre>
-<p>One probe per machine, not per project — ten projects on one machine is one connection's worth of
-work. It reports dirty files, unpushed and behind commits, stashes, directories that are not
-repositories, and paths that have gone away:</p>
-<pre><code>local
-  desk              8 dirty   develop
-  hexe              8 dirty  1 unpushed   develop
-lab
-  drop              2 dirty   develop
-</code></pre>
-<p>Silence is the good outcome: a repository with nothing to say gets no line, so what is left on the
-screen is the list of things to deal with. <code>--all</code> adds the clean ones, and the "no upstream" note —
-kept out of the default because desk generates projects with a repository and no remote, so it would
-be true of every new project forever.</p>
-<h2 id="getting-a-project-in"><a class="header" href="#getting-a-project-in">Getting a project in</a></h2>
-<p>A repository URL already says where a project belongs, so being asked for a path as well is being
-asked to repeat what you just typed.</p>
-<pre><code class="language-sh">desk project clone termworks/desk               # -&gt; ~/code/github.com/termworks/desk
-desk project clone git@gitlab.com:group/app.git
-desk project clone owner/repo --machine lab     # clone it on the server instead
-desk project clone owner/repo --root /srv --branch develop
-desk project adopt ~/old/checkout               # move it into the layout and register it
-desk project adopt . --in-place                 # register where it already is
-</code></pre>
-<p>The layout is <code>&lt;root&gt;/&lt;host&gt;/&lt;owner&gt;/&lt;name&gt;</code>, and <code>DESK_CODE_ROOT</code> sets the root (default
-<code>~/code</code>). The point of a layout is that two machines end up agreeing about where a project is
-without either being told — which is what makes a registry of projects across machines readable.</p>
-<p>Cloning registers the project, with its language read off what arrived. <code>--machine</code> does the whole
-thing on that machine instead: clone there, register it as living there.</p>
-<p><code>adopt</code> reads the origin remote to work out where a checkout belongs, moves it, and registers it.
-A directory with no origin has nowhere to be filed, so it says so and <code>--in-place</code> is how you
-register it where it is.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="templates"><a class="header" href="#templates">Templates</a></h1>
-<p>Templates are copied safely with conflict detection, optional dry-runs, and
-explicit symlink handling.</p>
-<pre><code class="language-sh">desk template add base --description "Base app" --path ./template
-desk template apply base /tmp/new-app --name new_app --dry-run
-desk template apply base /tmp/new-app --name new_app --skip-existing
+<p>Templates are copied safely with conflict detection, optional dry-runs, Lua hooks, and explicit
+symlink handling.</p>
+<pre><code class="language-sh">temp template list
+temp template show rust
+temp template new my-base "Base app"
+temp template edit my-base
+temp template install https://github.com/owner/repo
+temp template apply rust /tmp/new-app --name new_app --dry-run
+temp template apply rust /tmp/new-app --name new_app --skip-existing
 </code></pre>
-<p><code>--name</code> is optional only when the target path does not exist. In that case,
-desk creates the directory and uses its final path component as the project
-name:</p>
-<pre><code class="language-sh">desk template apply base /tmp/new-app
+<p><code>temp new</code> is a direct shortcut for <code>temp template apply</code>:</p>
+<pre><code class="language-sh">temp new rust /tmp/new-app
+</code></pre>
+<p><code>--name</code> is optional only when the target path does not exist. In that case, <code>temp</code> creates the
+directory and uses its final path component as the project name:</p>
+<pre><code class="language-sh">temp new go /tmp/new-app
 # creates /tmp/new-app and uses new-app as the project name
 </code></pre>
-<p>If the target exists, its path is treated only as the destination and an
-explicit name is required. This means <code>.</code> always requires <code>--name</code>:</p>
-<pre><code class="language-sh">desk template apply base . --name new_app
+<p>If the target exists, its path is treated only as the destination and an explicit <code>--name</code> is
+required. This means <code>.</code> always requires <code>--name</code>:</p>
+<pre><code class="language-sh">temp template apply go . --name new_app
 </code></pre>
-<p>Bundled starter templates are available for Go, Zig, Nim, Rust, C++, and
-Python:</p>
-<pre><code class="language-sh">desk init
-desk template builtins list
-desk template apply go /tmp/my-go-tool --name my_go_tool
-desk template apply zig /tmp/my-zig-tool --name my_zig_tool
-desk template apply nim /tmp/my-nim-tool --name my_nim_tool
-desk template apply rust /tmp/my-rust-lib --name my_rust_lib
-desk template apply cpp /tmp/my-cpp-lib --name my_cpp_lib
-desk template apply python /tmp/my-python-tool --name my_python_tool
+<p>Seed the bundled starter templates into your store (<code>~/.local/share/temp/templates</code>) with
+<code>temp init --seed</code> or <code>temp template seed</code>:</p>
+<pre><code class="language-sh">temp init --seed
+temp template list
+temp new go /tmp/my-go-tool --name my_go_tool
+temp new zig /tmp/my-zig-tool --name my_zig_tool
+temp new nim /tmp/my-nim-tool --name my_nim_tool
+temp new rust /tmp/my-rust-lib --name my_rust_lib
+temp new cpp /tmp/my-cpp-lib --name my_cpp_lib
+temp new python /tmp/my-python-tool --name my_python_tool
 </code></pre>
-<p>Python defaults to the <code>nix</code> flavour: Python, the build backend, pytest, and
-Ruff are composed with <code>python.withPackages</code> in <code>flake.nix</code>, and no virtual
-environment is created. Optional environment-manager flavours keep the manager
-itself available through Nix:</p>
-<pre><code class="language-sh">desk template apply python /tmp/my-uv-tool --name my_uv_tool --flavour uv
-desk template apply python /tmp/my-pixi-tool --name my_pixi_tool --flavour pixi
-desk template apply python /tmp/my-mamba-tool --name my_mamba_tool --flavour micromamba
+<p>Python defaults to the <code>nix</code> flavour: Python, the build backend, pytest, and Ruff are composed with
+<code>python.withPackages</code> in <code>flake.nix</code>, and no virtual environment is created. Optional
+environment-manager flavours keep the manager itself available through Nix:</p>
+<pre><code class="language-sh">temp new python /tmp/my-uv-tool --name my_uv_tool --flavour uv
+temp new python /tmp/my-pixi-tool --name my_pixi_tool --flavour pixi
+temp new python /tmp/my-mamba-tool --name my_mamba_tool --flavour micromamba
 </code></pre>
-<p><code>--flavor</code> is accepted as an alias for <code>--flavour</code>. The generated <code>.make.lua</code>
-provides <code>make setup</code>; the <code>uv</code>, <code>pixi</code>, and <code>micromamba</code> flavours create their
-respective local environments only when that recipe, or one that depends on it,
-is run.</p>
+<p><code>--flavor</code> is accepted as an alias for <code>--flavour</code>. The generated <code>.make.lua</code> provides <code>make setup</code>;
+the <code>uv</code>, <code>pixi</code>, and <code>micromamba</code> flavours create their respective local environments only when
+that recipe, or one that depends on it, is run.</p>
 <h2 id="build-systems"><a class="header" href="#build-systems">Build systems</a></h2>
 <p><code>.make.lua</code> is a task runner, not a build system. It runs the commands of whatever build system the
 project uses, so <code>make build</code> means <code>cmake --build</code> or <code>xmake build</code> or <code>go build</code> depending on the
@@ -357,8 +268,8 @@ contents are installed into <code>~/.config/&lt;project&gt;/</code> — <code>co
 <p>The <code>config/</code> it installs is the one at the top of the checkout — asked of git, not assumed from
 the working directory — so it works from any directory in the tree. Each entry is mirrored on its
 own, so files you added to the destination yourself are left alone.</p>
-<p>desk installs its own templates the same way: they live in <code>config/templates/</code> in the checkout, and
-<code>make configs</code> puts them in <code>~/.config/desk/templates/</code>.</p>
+<p><code>temp</code> installs its own templates the same way: they live in <code>config/templates/</code> in the checkout,
+and <code>oslo make configs</code> puts them in <code>~/.config/temp/templates/</code>.</p>
 <h3 id="releasing"><a class="header" href="#releasing">Releasing</a></h3>
 <p>Every template ships the same <code>.github/workflows/release.yml</code>, and it is the same one in every
 language — only the build command and what goes in the tarball differ.</p>
@@ -381,9 +292,11 @@ conda package, so there is no arm64 toolchain for the flake to unpack.</p>
 <p><code>workflow_dispatch</code> takes an existing tag, for rebuilding an asset that failed without cutting
 another release.</p>
 <h3 id="a-generated-project-is-a-repository"><a class="header" href="#a-generated-project-is-a-repository">A generated project is a repository</a></h3>
-<p><code>desk template apply</code> finishes by running <code>git init</code>, staging what it wrote, and <code>git flow init -d --preset=classic</code>, so a new project starts on <code>develop</code> with <code>main</code> beside it, the <code>feature/</code>,
-<code>release/</code> and <code>hotfix/</code> prefixes configured, and one commit holding the generated files. The
-recipes assume this: <code>make release</code> runs <code>git-rel</code>, which refuses to run anywhere but <code>develop</code>.</p>
+<p><code>temp template apply</code> (and <code>temp new</code>) finishes by running <code>git init</code>, staging what it wrote, and
+<code>git flow init -d --preset=classic</code>, so a new project starts on <code>develop</code> with <code>main</code> beside it,
+the <code>feature/</code>, <code>release/</code> and <code>hotfix/</code> prefixes configured, and one commit holding the generated
+files. The recipes assume this: <code>make release</code> runs <code>git-rel</code>, which refuses to run anywhere but
+<code>develop</code>.</p>
 <p>Staging is not a nicety. A flake only sees files git knows about, so a repository where nothing is
 tracked answers <code>nix develop</code> with <code>Path 'flake.nix' ... is not tracked by Git</code> — and <code>.env.lua</code>
 brings that shell up on every <code>cd</code>.</p>
@@ -396,7 +309,7 @@ never what was wanted</li>
 still created, and the line names which of the two it was</li>
 </ul>
 <h3 id="where-the-version-lives"><a class="header" href="#where-the-version-lives">Where the version lives</a></h3>
-<p>There is no version file of desk's own. Each generated project keeps its version where its own
+<p>There is no version file of <code>temp</code>'s own. Each generated project keeps its version where its own
 language already keeps it, which is also where <a href="https://github.com/bresilla"><code>veri</code></a> — the bumper
 behind <code>make release</code> — looks for it:</p>
 <div class="table-wrapper"><table><thead><tr><th>template</th><th>version read from</th></tr></thead><tbody>
@@ -455,141 +368,236 @@ make build
 <p>Zig is not offered as a C or C++ flavour. It compiles both perfectly well, but its build system
 assumes zig-as-compiler and does not drive a host gcc or clang, which is the choice these templates
 exist to give. Zig remains the build system for Zig.</p>
+<h2 id="placeholders-and-layering"><a class="header" href="#placeholders-and-layering">Placeholders and layering</a></h2>
 <p>Template placeholders are replaced in both file contents and file names, so
-<code>{{snake_name}}.nimble</code> becomes <code>my_nim_tool.nimble</code>. The set is <code>{{PROJECT_NAME}}</code>,
+<code>{{snake_name}}.nimble</code> becomes <code>my_nim_tool.nimble</code>. The built-in set is <code>{{PROJECT_NAME}}</code>,
 <code>{{project_name}}</code>, <code>{{PROJECT-NAME}}</code>, <code>{{project-name}}</code>, <code>{{NAME}}</code>, <code>{{name}}</code>,
 <code>{{kebab_name}}</code>, <code>{{snake_name}}</code>, <code>{{PascalName}}</code> and <code>{{Snake_name}}</code> — the last two for
 languages whose identifiers must start with a capital: <code>DemoThing</code> for a Haskell module,
 <code>Demo_thing</code> for an OCaml one. <code>{{year}}</code> is the year the project was generated, for the copyright
 line in <code>LICENSE</code>.</p>
-<p>Templates live on disk, not inside the binary — see <a href="./config.html">Configuration</a>
-for the roots that are searched and how to add your own.</p>
-<p>Every template shares one common base for files like <code>.env.lua</code>, <code>flake.nix</code>,
-<code>README.md</code>, <code>LICENSE</code>, and <code>.gitignore</code>; each language directory overlays its
-own source, build, test, and workflow files. Python adds a shared Python base
-plus one selected environment flavour overlay.</p>
-<p>A generated project is driven by <code>.make.lua</code> and <code>.env.lua</code> rather than a
-Makefile and an <code>.envrc</code>, so the same <code>make build</code> / <code>make test</code> / <code>make verify</code>
-recipes work in every language desk generates.</p>
+<p>Templates live on disk, not inside the binary — see <a href="./config.html">Configuration</a> for the roots that
+are searched and how to add or override your own.</p>
+<p>Every template shares one common base for files like <code>.env.lua</code>, <code>flake.nix</code>, <code>README.md</code>,
+<code>LICENSE</code>, and <code>.gitignore</code>; each language directory overlays its own source, build, test, and
+workflow files. Python adds a shared Python base plus one selected environment flavour overlay.</p>
+<p>A generated project is driven by <code>.make.lua</code> and <code>.env.lua</code> rather than a Makefile and an <code>.envrc</code>,
+so the same <code>make build</code> / <code>make test</code> / <code>make verify</code> recipes work in every language <code>temp</code>
+generates.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="agents-skills-and-rules"><a class="header" href="#agents-skills-and-rules">Agents, skills, and rules</a></h1>
-<p><code>desk</code> manages one canonical set of coding-agent configuration and applies it across every
-installed tool on your machine: Claude Code, Codex, OpenCode, Gemini CLI / Antigravity, Muse, and Magi.</p>
-<h2 id="skills"><a class="header" href="#skills">Skills</a></h2>
-<p>A skill is a folder containing a <code>SKILL.md</code> (plus optional <code>references/</code>, <code>scripts/</code>, <code>assets/</code>).</p>
-<pre><code class="language-sh">desk skill install https://github.com/owner/repo   # inspects skills/, opens interactive tree picker
-desk skill install https://github.com/owner/repo --all
-desk skill update [NAME]                           # refresh git-installed skills from upstream
-desk skill pull                                    # mirror skills locally and symlink into agents
-desk skill list                                    # show symlink status per agent folder
-</code></pre>
-<p>Pulled skills live in <code>~/.local/share/desk/server/skills/</code> and are symlinked into
-<code>~/.claude/skills</code>, <code>~/.codex/skills</code>, <code>~/.agents/skills</code>, and <code>~/.config/magi/skills</code> (override with <code>DESK_SKILL_TARGETS</code>).</p>
+<p><code>temp</code> manages one canonical set of coding-agent configuration in <code>~/.local/share/temp</code> (or
+<code>$TEMP_DATA</code>) and applies it across every installed tool on your machine: Claude Code, OpenCode,
+Gemini CLI / Antigravity, Codex, Muse, and Magi.</p>
 <h2 id="agent-profiles"><a class="header" href="#agent-profiles">Agent profiles</a></h2>
-<p>An agent profile is an <code>AGENT.md</code> with YAML frontmatter (<code>name</code>, <code>description</code>, <code>model</code>, <code>thinking</code>,
-<code>mode</code>, <code>memory</code> / <code>stateless</code>, <code>agents</code>, <code>skills</code>, <code>tools.allow</code>, <code>tools.ask</code>, <code>tools.deny</code>, <code>default</code>)
-and a Markdown prompt body.</p>
-<p>Magi profiles are rendered directly into <code>~/.config/magi/profiles/&lt;name&gt;.md</code> (honoring <code>mode</code>, <code>thinking</code>,
-<code>memory: none</code> / <code>stateless: true</code>, <code>skills_preload</code>, <code>agents</code>, and Magi grant shorthands).</p>
-<pre><code class="language-sh">desk agent new reviewer "Reviews diffs for bugs"
-desk agent edit reviewer
-desk agent pull --notes
+<p>An agent profile lives at <code>~/.local/share/temp/agents/&lt;name&gt;/AGENT.md</code> with YAML frontmatter
+(<code>name</code>, <code>description</code>, <code>model</code>, <code>thinking</code>, <code>mode</code>, <code>memory</code> / <code>stateless</code>, <code>agents</code>, <code>skills</code>,
+<code>tools.allow</code>, <code>tools.ask</code>, <code>tools.deny</code>, <code>default</code>) and a Markdown prompt body.</p>
+<p>Magi profiles are rendered directly into <code>~/.config/magi/profiles/&lt;name&gt;.md</code> (honoring <code>mode</code>,
+<code>thinking</code>, <code>memory: none</code> / <code>stateless: true</code>, <code>skills_preload</code>, <code>agents</code>, and Magi grant
+shorthands).</p>
+<pre><code class="language-sh">temp agent list
+temp agent show reviewer
+temp agent show reviewer --render claude
+temp agent new reviewer "Reviews diffs for bugs"
+temp agent edit reviewer
+temp agent rm reviewer
+temp agent seed
+temp agent apply --notes
 </code></pre>
-<p><code>desk agent pull</code> renders each profile into every installed tool's native format. Where a tool
-cannot express a rule, the stricter reading wins and is reported with <code>--notes</code>.</p>
+<p><code>temp agent apply</code> renders each profile into every installed tool's native format, refreshes skill
+symlinks, and writes global rules. Where a tool cannot express a rule, the stricter reading wins
+and is reported with <code>--notes</code>.</p>
+<h2 id="skills-agent-skills-specification"><a class="header" href="#skills-agent-skills-specification">Skills (Agent Skills specification)</a></h2>
+<p><code>temp</code> implements the open <a href="https://agentskills.io/specification">Agent Skills specification</a>.
+Each skill is a directory under <code>~/.local/share/temp/skills/&lt;name&gt;/</code> containing a required
+<code>SKILL.md</code> (YAML frontmatter + Markdown instructions) and optional progressive-disclosure folders:</p>
+<pre><code class="language-text">~/.local/share/temp/skills/&lt;name&gt;/
+├── SKILL.md        # Required: YAML frontmatter + instructions (recommended &lt;= 500 lines / &lt; 5,000 tokens)
+├── scripts/        # Optional: executable scripts (+x preserved on install and auto-set by add-file)
+├── references/     # Optional: detailed documentation loaded on demand
+└── assets/         # Optional: templates, schemas, and static resources
+</code></pre>
+<h3 id="supported-skillmd-frontmatter"><a class="header" href="#supported-skillmd-frontmatter">Supported <code>SKILL.md</code> frontmatter</a></h3>
+<div class="table-wrapper"><table><thead><tr><th>Field</th><th>Required</th><th>Spec constraints</th></tr></thead><tbody>
+<tr><td><code>name</code></td><td>Yes</td><td>1–64 chars, lowercase <code>a-z</code>, <code>0-9</code>, <code>-</code> only; no leading/trailing <code>-</code> or <code>--</code>; must match directory name</td></tr>
+<tr><td><code>description</code></td><td>Yes</td><td>1–1,024 chars; describes what the skill does and when to activate it</td></tr>
+<tr><td><code>license</code></td><td>No</td><td>License identifier (e.g. <code>MIT</code>, <code>Apache-2.0</code>) or bundled license reference</td></tr>
+<tr><td><code>compatibility</code></td><td>No</td><td>Max 500 chars; environment, tool, package, or network requirements</td></tr>
+<tr><td><code>metadata</code></td><td>No</td><td>Key-value string map (e.g. <code>author</code>, <code>version</code>)</td></tr>
+<tr><td><code>allowed-tools</code></td><td>No</td><td>Experimental space-delimited list of pre-approved tools</td></tr>
+</tbody></table>
+</div>
+<h3 id="commands"><a class="header" href="#commands">Commands</a></h3>
+<pre><code class="language-sh">temp skill list [--raw|--json]                           # list skills, spec status, layout (S/R/A), and symlinks
+temp skill show NAME [--json]                            # inspect parsed frontmatter, budget, validation, and files
+temp skill validate [NAME|PATH...] [--strict] [--json]   # validate against agentskills.io/specification
+temp skill fix [NAME|PATH...] [--dry-run]                # auto-fix frontmatter metadata, name, allowed-tools, and script +x
+temp skill prompt [NAME...] [--format xml|markdown|json] # emit &lt;available_skills&gt; catalog for system prompts
+temp skill props NAME|PATH                               # print parsed SKILL.md frontmatter as JSON
+temp skill export NAME [FILE.skill]                      # package a skill into a portable .skill archive
+temp skill import ARCHIVE [--name N] [--force]           # import skill(s) from a .skill / .tar.gz archive
+temp skill new my-skill "Description" --license MIT --full
+temp skill add-file my-skill scripts/check.sh            # create script (+x), reference, or asset file
+temp skill edit my-skill [FILE]                          # edit SKILL.md or any bundled file in $EDITOR
+temp skill install https://github.com/owner/repo         # interactive tree picker on TTY + post-install spec check
+temp skill install https://github.com/owner/repo --all   # install all discovered skills
+temp skill install https://github.com/owner/repo --ref main --path skills/my-skill
+temp skill update [NAME...]                              # refresh git-installed skills from upstream
+temp skill link                                          # re-symlink all skills into configured targets
+temp skill rm my-skill
+temp skill seed
+</code></pre>
+<p><code>temp skill validate</code> checks all required frontmatter fields, name/directory matching, character and
+length limits, unexpected frontmatter keys, progressive-disclosure budgets (<code>&lt;= 500</code> lines,
+<code>&lt; 5,000</code> estimated tokens), broken relative links to <code>scripts/</code> / <code>references/</code> / <code>assets/</code>, and
+missing <code>+x</code> permissions on scripts. Pass <code>--strict</code> to fail on warnings too.</p>
+<p><code>temp skill prompt</code> emits the standard <code>&lt;available_skills&gt;</code> XML catalog block (or <code>--format markdown</code>
+/ <code>--format json</code>) for Tier-1 progressive disclosure in any agent runtime.</p>
+<p>Git-installed skills record their upstream URL, ref, subpath, and selected files in
+<code>.temp-origin.json</code> inside the skill folder so <code>temp skill update</code> can refresh them cleanly.</p>
+<p>Skills are symlinked directly from <code>~/.local/share/temp/skills/&lt;name&gt;</code> into <code>~/.claude/skills</code>,
+<code>~/.codex/skills</code>, <code>~/.agents/skills</code>, and <code>~/.config/magi/skills</code>. Override target directories
+with <code>TEMP_SKILL_TARGETS</code> (colon-separated) or <code>temp.skills.targets</code> in <code>init.lua</code>.</p>
 <h2 id="rules"><a class="header" href="#rules">Rules</a></h2>
-<p>Standing instructions live in <code>AGENTS.md</code>:</p>
+<p>Standing instructions live under <code>~/.local/share/temp/rules/&lt;scope&gt;/AGENTS.md</code>:</p>
+<pre><code class="language-sh">temp rule list                 # list all rule scopes in store
+temp rule show [global|SCOPE]  # print rules (defaults to global)
+temp rule edit [global|SCOPE]  # edit rules in $EDITOR
+temp rule set global FILE      # import a local file into a rule scope
+temp rule apply                # write global rules to installed coding tools
+temp rule rm SCOPE             # remove rules for a scope
+</code></pre>
 <ul>
-<li><strong>Global rules</strong> (<code>desk rules edit</code>) are written into each installed tool's home directory
-(<code>~/.claude/CLAUDE.md</code>, <code>~/.gemini/GEMINI.md</code>, <code>~/.codex/AGENTS.md</code>, <code>~/.config/magi/AGENTS.md</code>, etc.).</li>
-<li><strong>Project rules</strong> (<code>desk rules edit --project NAME</code>) are written into that project's <code>AGENTS.md</code>
-— the only file <code>desk</code> ever writes inside a project checkout.</li>
+<li><strong>Global rules</strong> (<code>rules/global/AGENTS.md</code>) are written by <code>temp rule apply</code> (and
+<code>temp agent apply</code>) into each installed tool's home directory (<code>~/.claude/CLAUDE.md</code>,
+<code>~/.gemini/GEMINI.md</code>, <code>~/.config/opencode/AGENTS.md</code>, <code>~/.codex/AGENTS.md</code>,
+<code>~/.config/muse/AGENTS.md</code>, <code>~/.config/magi/AGENTS.md</code>). <code>temp</code> only overwrites rule files it
+manages and leaves user-authored files untouched.</li>
+<li><strong>Named rules</strong> (<code>rules/&lt;scope&gt;/AGENTS.md</code>) let you keep reusable rule sets in the store for
+inspection, editing, full-text search (<code>temp search</code>), and peer syncing.</li>
 </ul>
-<div style="break-before: page; page-break-before: always;"></div><h1 id="tui"><a class="header" href="#tui">TUI</a></h1>
-<p>The TUI provides a terminal dashboard over the same command/storage logic used
-by the CLI.</p>
-<pre><code class="language-sh">desk tui
-desk tui --snapshot
-desk tui --command "project list"
+<h2 id="peer-to-peer-sync"><a class="header" href="#peer-to-peer-sync">Peer-to-peer sync</a></h2>
+<p>Use <code>temp sync</code> to synchronize <code>templates</code>, <code>agents</code>, <code>skills</code>, and <code>rules</code> across machines over
+<code>knot</code> QUIC pipes (<code>knot sync temp</code>):</p>
+<pre><code class="language-sh">temp sync                      # bidirectional sync of all scopes
+temp sync --dry-run            # preview pending changes
+temp sync --pull               # pull newer files from peers
+temp sync --push               # push local changes to peers
 </code></pre>
-<p>Inside the TUI, <code>a</code> opens field-based add forms, <code>:</code> opens a command palette,
-and overlays support scrolling for long output.</p>
-<h2 id="the-views"><a class="header" href="#the-views">The views</a></h2>
-<div class="table-wrapper"><table><thead><tr><th></th><th></th></tr></thead><tbody>
-<tr><td><strong>Projects</strong></td><td>every project with the machine it lives on, its path and language</td></tr>
-<tr><td><strong>Machines</strong></td><td>every machine: addresses, how many projects are on it, and what it is — plus a <code>local</code> row for this one</td></tr>
-<tr><td><strong>Templates</strong></td><td>what <code>desk template list</code> shows</td></tr>
-<tr><td><strong>Sync</strong></td><td>the named sync targets</td></tr>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="4-tab-tui"><a class="header" href="#4-tab-tui">4-Tab TUI</a></h1>
+<p>Running <code>temp</code> with no arguments (or <code>temp tui</code>) launches the interactive 4-tab terminal dashboard
+over the unified store.</p>
+<pre><code class="language-sh">temp
+temp tui
+temp tui --snapshot
+</code></pre>
+<p><code>--snapshot</code> renders a static non-interactive snapshot of the store to stdout.</p>
+<h2 id="layout"><a class="header" href="#layout">Layout</a></h2>
+<p>The dashboard is organized around four top-level tabs (<code>1 Templates · 2 Agents · 3 Skills · 4 Rules</code>):</p>
+<div class="table-wrapper"><table><thead><tr><th>Tab</th><th>Key</th><th>What it shows</th></tr></thead><tbody>
+<tr><td><strong>Templates</strong></td><td><code>1</code></td><td>store and bundled scaffolding templates, language, flavours, and description</td></tr>
+<tr><td><strong>Agents</strong></td><td><code>2</code></td><td>canonical <code>AGENT.md</code> profiles and their rendered target status across tools</td></tr>
+<tr><td><strong>Skills</strong></td><td><code>3</code></td><td><code>SKILL.md</code> bundles, <code>agentskills.io</code> spec compliance, resource layout (<code>S/R/A</code>), and symlink status per tool</td></tr>
+<tr><td><strong>Rules</strong></td><td><code>4</code></td><td>global and named <code>AGENTS.md</code> rule scopes</td></tr>
 </tbody></table>
 </div>
-<p>There is no separate "hosts" view: a machine <em>is</em> the host, and how many projects are on it is a
-column rather than a screen. This machine gets a <code>local</code> row even though it is not in the registry —
-a list that answers "where is everything" with everything except here is not answering.</p>
-<p>The OS column comes from whatever <code>desk machine facts</code> last collected, so it is blank until that has
-run once, and is never gathered while the dashboard is opening.</p>
+<p>Each row renders as a 3-line zebra card with a live preview pane on wide terminals (toggle with <code>v</code>,
+or open a full-screen reader modal on narrow terminals). Pressing <code>Enter</code> on a <strong>Template</strong>,
+<strong>Agent</strong>, or <strong>Skill</strong> drills down into its files and rendered targets; inside a <strong>Skill</strong>,
+<code>Tab</code> / <code>[</code> / <code>]</code> switch between <code>All · Scripts · References · Assets · Spec</code>. <code>Esc</code> or <code>Backspace</code>
+pops back up.</p>
 <h2 id="keys"><a class="header" href="#keys">Keys</a></h2>
-<pre><code>↑/↓ move · ←/→ tabs · 1-9 jump to a tab · enter details
-s where · a add · d delete · / filter · : command · r reload · q quit
-</code></pre>
-<p><code>s</code> on a project shows how to reach it — the path if it is here, the ssh command if it is not. It
-prints rather than connects: the TUI owns the terminal, so it cannot hand it to ssh and give it
-back. Copy the line, or leave the TUI and run <code>desk ssh NAME</code>.</p>
-<p><code>enter</code> and <code>d</code> act on the project on <em>that host</em>: with the same name on two machines, the row you
-are on is the one that is opened or removed.</p>
-<div style="break-before: page; page-break-before: always;"></div><h1 id="configuration"><a class="header" href="#configuration">Configuration</a></h1>
-<p>desk embeds a Lua 5.4 interpreter and reads <code>$XDG_CONFIG_HOME/desk/init.lua</code> alongside runtimepath plugins and template manifests (<code>template.lua</code>).</p>
-<p>Every config file is a list of statements: assign settings onto <code>desk</code>, register resources and behaviour by calling functions, and return nothing. Unassigned keys are left alone so environment variables and CLI flags stay in control (<strong>CLI flags &gt; env vars &gt; <code>init.lua</code> &gt; defaults</strong>).</p>
-<p>Run <code>desk config init</code> to scaffold a starter <code>init.lua</code>, or <code>desk config check</code> to validate your config and see what loaded. Pass <code>--no-config</code> (or <code>DESK_NO_CONFIG=1</code>) to skip Lua config completely, or <code>--no-plugins</code> (<code>DESK_NO_PLUGINS=1</code>) to skip plugins.</p>
-<h2 id="where-the-files-are"><a class="header" href="#where-the-files-are">Where the files are</a></h2>
-<div class="table-wrapper"><table><thead><tr><th>path</th><th>what it is</th></tr></thead><tbody>
-<tr><td><code>$XDG_CONFIG_HOME/desk/init.lua</code></td><td>your config: settings, colors, TUI keys, decor, registrars, hooks</td></tr>
-<tr><td><code>$XDG_CONFIG_HOME/desk/plugin/*.lua</code></td><td>auto-sourced plugins (alphabetical, text-only)</td></tr>
-<tr><td><code>$XDG_CONFIG_HOME/desk/lua/*.lua</code></td><td>Lua modules loaded via <code>require("...")</code></td></tr>
-<tr><td><code>$XDG_CONFIG_HOME/desk/pack/*/start/*/</code></td><td>neovim-style package plugins (<code>plugin/</code> + <code>lua/</code>)</td></tr>
-<tr><td><code>$XDG_CONFIG_HOME/desk/after/plugin/*.lua</code></td><td>overrides sourced last, after <code>init.lua</code></td></tr>
-<tr><td><code>$XDG_CONFIG_HOME/desk/templates/</code></td><td>your own template tree</td></tr>
-<tr><td><code>&lt;templates&gt;/&lt;name&gt;/template.lua</code></td><td>a template describing itself</td></tr>
+<h3 id="navigation"><a class="header" href="#navigation">Navigation</a></h3>
+<div class="table-wrapper"><table><thead><tr><th>Key</th><th>Action</th></tr></thead><tbody>
+<tr><td><code>1</code> / <code>2</code> / <code>3</code> / <code>4</code></td><td>Switch tab (<code>Templates</code> · <code>Agents</code> · <code>Skills</code> · <code>Rules</code>)</td></tr>
+<tr><td><code>[</code> / <code>]</code> or <code>Tab</code> / <code>Shift-Tab</code></td><td>Cycle tabs (or sub-scopes inside drill-down)</td></tr>
+<tr><td><code>j</code> / <code>k</code> / <code>↑</code> / <code>↓</code></td><td>Move card selection</td></tr>
+<tr><td><code>h</code> / <code>l</code> / <code>PgUp</code> / <code>PgDn</code> / <code>b</code> / <code>f</code></td><td>Previous / next page (or drill in / back)</td></tr>
+<tr><td><code>g</code> / <code>G</code></td><td>Jump to first / last item</td></tr>
+<tr><td><code>Enter</code></td><td>Drill into Template / Agent / Skill, or open full reader</td></tr>
+<tr><td><code>Esc</code> / <code>Backspace</code></td><td>Pop drill-down layer or clear active filter</td></tr>
+<tr><td><code>J</code> / <code>K</code> / <code>Ctrl-D</code> / <code>Ctrl-U</code></td><td>Scroll preview pane</td></tr>
+<tr><td><code>v</code></td><td>Toggle preview pane (or open reader modal on narrow screens)</td></tr>
 </tbody></table>
 </div>
-<p>Runtimepath roots are searched least-specific first: <code>&lt;binary&gt;/../share/desk</code>, <code>$XDG_DATA_HOME/desk</code>, and <code>$XDG_CONFIG_HOME/desk</code>. A syntax or runtime error in <code>init.lua</code> is fatal and names file and line; an error inside a plugin or hook is reported to stderr and the rest continue.</p>
-<p>Templates are <strong>not</strong> carried inside the binary — a fresh install has none until a tree is
-reachable. A desk checkout keeps everything that belongs in the config directory under <code>config/</code>,
-and <code>make configs</code> installs it — <code>config/*</code> becomes <code>~/.config/desk/*</code>:</p>
-<pre><code class="language-sh">make configs                   # config/ -&gt; $XDG_CONFIG_HOME/desk
-make configs --dest=/opt/desk
-</code></pre>
-<p>It mirrors each bundled template individually, so a template of your own sitting in that directory
-is left alone rather than deleted.</p>
+<h3 id="editing-skills-search--sync"><a class="header" href="#editing-skills-search--sync">Editing, skills, search &amp; sync</a></h3>
+<div class="table-wrapper"><table><thead><tr><th>Key</th><th>Action</th></tr></thead><tbody>
+<tr><td><code>e</code></td><td>Open selected template, agent, skill, or rule in <code>$EDITOR</code></td></tr>
+<tr><td><code>a</code></td><td>Create a new item in the current tab (opens directly in <code>$EDITOR</code>)</td></tr>
+<tr><td><code>d</code></td><td>Delete selected store item (Yes/No confirmation)</td></tr>
+<tr><td><code>i</code></td><td>Install a template or skill from a git URL, <code>owner/repo</code>, or local path</td></tr>
+<tr><td><code>u</code></td><td>Update git-installed skill(s) from upstream</td></tr>
+<tr><td><code>V</code></td><td>Validate selected skill (or all skills) against <code>agentskills.io/specification</code></td></tr>
+<tr><td><code>W</code></td><td>Auto-fix selected skill (move extra fields to <code>metadata</code>, normalize <code>allowed-tools</code>, <code>chmod +x</code> scripts)</td></tr>
+<tr><td><code>X</code></td><td>Preview <code>&lt;available_skills&gt;</code> XML prompt catalog</td></tr>
+<tr><td><code>p</code></td><td>Apply agents, link skills, and write global rules locally</td></tr>
+<tr><td><code>A</code></td><td>Apply the selected template to a target directory</td></tr>
+<tr><td><code>B</code></td><td>Seed bundled templates, starter agents, and starter skills into the store</td></tr>
+<tr><td><code>S</code></td><td>Open the <code>knot</code> sync menu (<code>knot sync temp</code>: all scopes, dry-run, pull, push, or specific scope)</td></tr>
+<tr><td><code>/</code></td><td>Live filter the current list</td></tr>
+<tr><td><code>F</code> / <code>Ctrl-F</code></td><td>Global full-text search across templates, agents, skills, and rules (<code>Enter</code> jumps, <code>Ctrl-E</code> edits)</td></tr>
+<tr><td><code>C</code></td><td>Edit <code>~/.config/temp/init.lua</code> in <code>$EDITOR</code> (reloads config on exit)</td></tr>
+<tr><td><code>I</code></td><td>Open <code>temp doctor</code> diagnostics modal</td></tr>
+<tr><td><code>r</code></td><td>Reload store and Lua configuration</td></tr>
+<tr><td><code>?</code> / <code>q</code></td><td>Toggle full help · Pop drill-down or quit</td></tr>
+</tbody></table>
+</div>
+<p>Custom keybindings, colors, icons, starting tab, and optional <code>pixy</code> chrome can be configured in
+<code>~/.config/temp/init.lua</code> — see <a href="./config.html">Configuration</a>.</p>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="configuration"><a class="header" href="#configuration">Configuration</a></h1>
+<p><code>temp</code> embeds a Lua 5.4 interpreter and reads <code>$XDG_CONFIG_HOME/temp/init.lua</code> alongside template
+manifests (<code>template.lua</code>) and optional template logic sidecars (<code>init.lua</code>).</p>
+<p>Every config file is a list of statements: assign settings onto <code>temp</code>, register templates and
+hooks by calling functions, and return nothing. Unassigned keys are left alone so environment
+variables and CLI flags stay in control (<strong>CLI flags &gt; env vars &gt; <code>init.lua</code> &gt; defaults</strong>).</p>
+<p>Run <code>temp config init</code> to scaffold a starter <code>init.lua</code>, <code>temp config check</code> to validate it,
+<code>temp config edit</code> to open it in <code>$EDITOR</code>, or <code>temp config show</code> / <code>temp config path</code> to inspect
+active settings. Pass <code>--no-config</code> (or set <code>TEMP_NO_CONFIG=1</code>) to skip Lua config completely.</p>
+<h2 id="where-the-files-are"><a class="header" href="#where-the-files-are">Where the files are</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Path</th><th>What it is</th></tr></thead><tbody>
+<tr><td><code>$XDG_CONFIG_HOME/temp/init.lua</code></td><td>your config: preferences, colors, TUI settings, template overrides, hooks</td></tr>
+<tr><td><code>$XDG_CONFIG_HOME/temp/lua/*.lua</code></td><td>Lua modules loaded via <code>require("...")</code></td></tr>
+<tr><td><code>~/.local/share/temp/</code></td><td>unified store (<code>templates/</code>, <code>agents/</code>, <code>skills/</code>, <code>rules/</code>, <code>.local/</code>)</td></tr>
+<tr><td><code>&lt;templates&gt;/&lt;name&gt;/template.lua</code></td><td>template manifest declaring metadata and flavours</td></tr>
+<tr><td><code>&lt;templates&gt;/&lt;name&gt;/init.lua</code></td><td>optional template check / file-filter sidecar</td></tr>
+</tbody></table>
+</div>
+<p>A syntax or runtime error in <code>init.lua</code> is fatal and names the file and line.</p>
+<h2 id="environment-variables"><a class="header" href="#environment-variables">Environment variables</a></h2>
+<div class="table-wrapper"><table><thead><tr><th>Variable</th><th>Purpose</th></tr></thead><tbody>
+<tr><td><code>TEMP_DATA</code></td><td>Override the unified store path (default <code>$XDG_DATA_HOME/temp</code> or <code>~/.local/share/temp</code>)</td></tr>
+<tr><td><code>TEMP_TEMPLATE_DIR</code></td><td>Additional template root directory</td></tr>
+<tr><td><code>TEMP_SKILL_TARGETS</code></td><td>Colon-separated list of skill symlink target directories</td></tr>
+<tr><td><code>TEMP_ASSETS_DIR</code></td><td>Override bundled assets directory (templates, starter agents, starter skills)</td></tr>
+<tr><td><code>TEMP_NO_CONFIG</code></td><td>Skip loading <code>~/.config/temp/init.lua</code> when non-empty</td></tr>
+<tr><td><code>TEMP_LUA</code></td><td>Build-time path to static musl Lua libraries (used by <code>oslo make build</code>)</td></tr>
+</tbody></table>
+</div>
 <h2 id="template-roots"><a class="header" href="#template-roots">Template roots</a></h2>
-<p>Every one of these is searched, <strong>least specific first</strong>, and a later root overrides an earlier one
-by name:</p>
-<pre><code>&lt;binary&gt;/../share/desk/templates
-&lt;binary&gt;/templates
-./templates
-&lt;data dir&gt;/templates
-$XDG_CONFIG_HOME/desk/templates      ← yours, wins
+<p>Templates are <strong>not</strong> carried inside the binary. A <code>temp</code> checkout keeps bundled templates under
+<code>config/templates/</code>, and <code>oslo make configs</code> (or <code>oslo make install</code>) mirrors <code>config/</code> into
+<code>$XDG_CONFIG_HOME/temp/</code>:</p>
+<pre><code class="language-sh">oslo make configs                   # config/ -&gt; $XDG_CONFIG_HOME/temp
+oslo make configs --dest=/opt/temp
 </code></pre>
-<p><code>$DESK_TEMPLATE_DIR</code> is the exception: set it and <em>only</em> that tree is used, which is what a
-reproducible build and a test both want.</p>
-<p>So your own tree looks like the bundled one:</p>
-<pre><code>~/.config/desk/templates/
-  common/flake.nix       layered over the bundled common/
-  go/template.lua        replaces the bundled "go" outright
-  mine/
-    template.lua
-    base/  flavours/uv/  flavours work here too
+<p>Each entry is mirrored individually so your own <code>init.lua</code> and custom templates are left untouched.</p>
+<p>Roots are searched in order, with later roots overriding earlier ones by name:</p>
+<pre><code class="language-text">$TEMP_TEMPLATE_DIR                   (when set)
+$TEMP_ASSETS_DIR/templates           (when set)
+&lt;binary&gt;/../share/temp/templates
+&lt;binary&gt;/config/templates
+./config/templates
+$TEMP_DATA/templates                 (store templates, wins)
 </code></pre>
-<h3 id="common-layers"><a class="header" href="#common-layers">common/ layers</a></h3>
+<p>Any template registered directly in <code>~/.config/temp/init.lua</code> takes precedence over manifest files.</p>
+<h3 id="common-layers"><a class="header" href="#common-layers"><code>common/</code> layers</a></h3>
 <p>A template is assembled by stacking <code>common/</code> → the template's own files → its flavour, each layer
-overwriting the last. Roots add one more dimension to that same stack: <strong>every</strong> root's <code>common/</code>
-applies, in search order.</p>
-<p>That means overriding one shared file is dropping one file. Put a <code>flake.nix</code> in
-<code>~/.config/desk/templates/common/</code> and it beats the bundled one, while <code>.gitignore</code>, <code>LICENSE</code>
-and <code>README.md</code> still come from the bundled tree.</p>
-<p>A <code>common/</code> is shared extras, not a requirement — a template that only has its own files works.</p>
+overwriting the last. Every searched root's <code>common/</code> applies in search order, so overriding a
+single shared file like <code>flake.nix</code> only requires placing that one file under <code>common/</code>.</p>
 <h2 id="declaring-a-template"><a class="header" href="#declaring-a-template">Declaring a template</a></h2>
-<pre><code class="language-lua">local desk = require("desk")
+<pre><code class="language-lua">local temp = require("temp")
 
-desk.template("go", {
+temp.template("go", {
   description = "Go CLI app with .make.lua, flake.nix, tests, and release hooks",
   language = "go",
   framework = "cli",
@@ -599,156 +607,137 @@ desk.template("go", {
             pkgs.gopls]],
 })
 </code></pre>
-<p>Adding a template is dropping a directory in. Nothing is recompiled.</p>
+<p>Adding a template is dropping a directory in — nothing is recompiled.</p>
 <h3 id="flavours"><a class="header" href="#flavours">Flavours</a></h3>
-<p>A flavour is a named variant: its own packages, and its own note about the environment it sets up.</p>
-<pre><code class="language-lua">desk.template("python", {
+<p>A flavour is a named variant with its own packages and environment note:</p>
+<pre><code class="language-lua">temp.template("python", {
   default_flavour = "nix",
   flavours = {
-    { name = "nix", nix_packages = [[…]], environment = "…from Nix directly." },
-    { name = "uv",  nix_packages = [[…]], environment = "…run `make setup`." },
+    { name = "nix", nix_packages = [[...]], environment = "...from Nix directly." },
+    { name = "uv",  nix_packages = [[...]], environment = "...run `make setup`." },
   },
 })
 </code></pre>
 <p>An array rather than a map, because the order is the order a listing shows and a manifest puts its
 default first.</p>
-<h2 id="your-own-config"><a class="header" href="#your-own-config">Your own config</a></h2>
-<pre><code class="language-lua">local desk = require("desk")
+<h2 id="your-own-initlua"><a class="header" href="#your-own-initlua">Your own <code>init.lua</code></a></h2>
+<pre><code class="language-lua">local temp = require("temp")
 
--- Core settings (env vars and CLI flags still override when set)
-desk.code_root = "~/code"
-desk.vault = "~/.local/share/desk/vault"
-desk.editor = "hx"
-desk.namespace = "termworks"
-desk.default_flavour = "uv"
+-- Core preferences (env vars and CLI flags still override when set)
+temp.code_root = "~/code"
+temp.editor = "hx"
+temp.default_flavour = "nix"
 
-desk.server.url = "https://desk.bresilla.com"
-desk.server.token = desk.sys.env("DESK_TOKEN")
-desk.skills.targets = { "~/.claude/skills", "~/.codex/skills", "~/.agents/skills" }
-desk.agents.tools = { "claude", "opencode", "gemini", "codex", "muse" }
-desk.ssh.username = "bresilla"
-desk.ssh.key = "~/.ssh/id_ed25519"
-desk.ssh.timeout_ms = 2000
+temp.skills.targets = {
+  "~/.claude/skills",
+  "~/.codex/skills",
+  "~/.agents/skills",
+  "~/.config/magi/skills",
+}
+temp.agents.tools = { "claude", "opencode", "gemini", "codex", "muse", "magi" }
 
 -- CLI &amp; TUI colors (256-color index, #rrggbb, or ANSI color name)
-desk.ui.colors.accent = "#a78bfa"
-desk.tui.colors.primary = "#a78bfa"
-desk.tui.colors.selected_bg = 237
-desk.tui.icons.projects = "◆"
-desk.tui.start_tab = "projects"
-desk.tui.tabs = { "projects", "tasks", "machines", "skills", "agents", "templates", "rsync" }
+temp.ui.colors.accent = "#a78bfa"
+temp.tui.colors.primary = "#a78bfa"
+temp.tui.colors.selected_bg = 237
+temp.tui.start_pillar = "templates" -- templates | agents | skills | rules
 
--- Delegate TUI chrome to pixy (gracefully falls back to built-in UI if unavailable)
-desk.tui.decor = {
+-- Optional TUI chrome delegation (falls back gracefully to built-in UI)
+temp.tui.decor = {
   exec = "pixy serve --stdio",
-  header = "desk.header",
-  footer = "desk.footer",
-  dialog = "desk.dialog",
-  empty = "desk.empty",
+  header = "temp.header",
+  footer = "temp.footer",
+  dialog = "temp.dialog",
+  empty = "temp.empty",
   refresh_ms = 250,
 }
 
--- Custom TUI keybindings (global or per-tab: string command, function handler, or false to disable)
-desk.tui.keys["ctrl+s"] = "sync"
-desk.tui.keys.tasks["ctrl+r"] = function(ctx)
-  return { cmd = "todo list --project " .. ctx.selected_name, quiet = false }
+-- Custom TUI keybindings (global or per-tab: templates, agents, skills, rules)
+temp.tui.keys["ctrl+s"] = "sync"
+temp.tui.keys.skills["ctrl+u"] = function(ctx)
+  return { cmd = "skill update " .. ctx.selected_name, quiet = false }
 end
-desk.tui.keys["d"] = false
-
--- Declarative registrars (keyed by name, overlaid onto TOML stores without mutating them)
-desk.machine("lab", {
-  username = "bresilla",
-  hosts = { "10.0.0.5:22:lan", { ip = "100.64.0.5", port = "22", iface = "netbird" } },
-  tags = { "gpu" },
-})
-
-desk.project("desk", {
-  path = "~/data/code/tools/desk",
-  namespace = "termworks",
-  language = "nim",
-})
-
-desk.rsync("desk-lab", {
-  project = "desk",
-  machine = "lab",
-  remote = "/srv/desk",
-  exclude = { ".git", "nimcache" },
-})
-
--- Lifecycle hooks (repeatable, run in registration order under pcall)
-desk.on.sync(function(ctx) desk.info("synced " .. ctx.host) end)
-desk.on.project_add(function(ctx) desk.info("added " .. ctx.name) end)
-desk.on.task(function(ctx) desk.info(ctx.action .. " #" .. ctx.number) end)
+temp.tui.keys["d"] = false
 </code></pre>
 <h3 id="host-helpers"><a class="header" href="#host-helpers">Host helpers</a></h3>
-<p><code>desk.sys</code> and <code>desk.fs</code> provide read-only machine queries (safe for dynamic theming, e.g. reading <code>~/.cache/lule/colors.json</code>):</p>
+<p><code>temp.sys</code> and <code>temp.fs</code> provide read-only machine queries (safe for dynamic theming, e.g. reading
+<code>~/.cache/lule/colors.json</code>):</p>
 <ul>
-<li><code>desk.sys.has(cmd)</code> — true when <code>cmd</code> is on <code>$PATH</code></li>
-<li><code>desk.sys.env(name)</code> — environment variable value or <code>nil</code></li>
-<li><code>desk.sys.expand(path)</code> — expand leading <code>~</code></li>
-<li><code>desk.sys.exists(path)</code> / <code>desk.fs.exists(path)</code></li>
-<li><code>desk.sys.read(path)</code> / <code>desk.fs.read(path)</code> — file text or <code>nil</code></li>
-<li><code>desk.sys.ls(dir)</code> / <code>desk.fs.ls(dir)</code> — sorted entry names</li>
-<li><code>desk.warn(msg)</code> / <code>desk.info(msg)</code></li>
+<li><code>temp.sys.has(cmd)</code> — true when <code>cmd</code> is on <code>$PATH</code></li>
+<li><code>temp.sys.env(name)</code> — environment variable value or <code>nil</code></li>
+<li><code>temp.sys.expand(path)</code> — expand leading <code>~</code></li>
+<li><code>temp.sys.exists(path)</code> / <code>temp.fs.exists(path)</code></li>
+<li><code>temp.sys.read(path)</code> / <code>temp.fs.read(path)</code> — file text or <code>nil</code></li>
+<li><code>temp.sys.ls(dir)</code> / <code>temp.fs.ls(dir)</code> — sorted entry names</li>
+<li><code>temp.warn(msg)</code> / <code>temp.info(msg)</code></li>
 </ul>
 <h3 id="template-overrides"><a class="header" href="#template-overrides">Template overrides</a></h3>
-<p><code>init.lua</code> overrides bundled template manifests: registering a name that already exists replaces it rather than adding a second.</p>
-<pre><code class="language-lua">local desk = require("desk")
+<p><code>init.lua</code> overrides discovered template manifests: registering a name that already exists replaces
+it rather than adding a second.</p>
+<pre><code class="language-lua">local temp = require("temp")
 
 -- replace a bundled template outright
-desk.template("go", { description = "my go template", language = "go" })
+temp.template("go", { description = "my go template", language = "go" })
 
 -- add one whose files live outside every root: an absolute dir is taken as written
-desk.template("paper", { description = "a LaTeX paper", dir = "/home/me/templates/paper" })
-</code></pre>
-<p>Overriding a name from <code>init.lua</code> without naming a <code>dir</code> keeps the files it did not mention: the
-directory is looked up across the roots, most specific first. So this replaces the description and
-still builds the bundled go template:</p>
-<pre><code class="language-lua">desk.template("go", { description = "my wording", language = "go" })
+temp.template("paper", { description = "a LaTeX paper", dir = "/home/me/templates/paper" })
 </code></pre>
 <h3 id="placeholders"><a class="header" href="#placeholders">Placeholders</a></h3>
-<p>Keyed by the token they replace. A value is a string, or a function of the apply context.</p>
-<pre><code class="language-lua">desk.placeholders["{{author}}"] = "bresilla"
-desk.placeholders["{{year}}"]   = function(ctx) return os.date("%Y") end
+<p>Keyed by the token they replace. A value is a string, or a function of the apply context
+(<code>template</code>, <code>flavour</code>, <code>name</code>, <code>path</code>):</p>
+<pre><code class="language-lua">temp.placeholders["{{author}}"] = "bresilla"
+temp.placeholders["{{year}}"]   = function(ctx) return os.date("%Y") end
 </code></pre>
-<p>Your tokens are applied before the built-in ones, so <code>{{name}}</code> can be redefined.</p>
-<p>The context carries <code>template</code>, <code>flavour</code>, <code>name</code> and <code>path</code>.</p>
-<h3 id="apply-handlers"><a class="header" href="#apply-handlers">Apply handlers</a></h3>
-<p>Registered rather than assigned into one hook field, so a config is as many small named functions
-as it wants.</p>
-<pre><code class="language-lua">desk.on.apply(function(ctx) print("made " .. ctx.name) end)
-desk.on.apply(function(ctx) os.execute("git -C " .. ctx.path .. " init -q") end)
+<p>Custom placeholders are applied before the built-in ones, so built-in tokens can be redefined.</p>
+<h3 id="checks-file-filters-and-apply-hooks"><a class="header" href="#checks-file-filters-and-apply-hooks">Checks, file filters, and apply hooks</a></h3>
+<p>Templates and <code>init.lua</code> can register repeatable hooks:</p>
+<pre><code class="language-lua">-- Warn or refuse before applying a template
+temp.on.check(function(ctx)
+  if not temp.sys.has("nix") then
+    temp.warn("nix is not installed")
+  end
+  -- return { refuse = "reason" } to abort apply
+end)
+
+-- Skip individual template files dynamically
+temp.on.file(function(ctx)
+  if ctx.flavour == "minimal" and ctx.file == "flake.nix" then
+    return { skip = true }
+  end
+end)
+
+-- Run after a template has been applied
+temp.on.apply(function(ctx)
+  temp.info("generated " .. ctx.name .. " at " .. ctx.path)
+end)
 </code></pre>
-<p>They run in registration order. <strong>One that raises is reported and the rest still run</strong> — a mistake
-in the third handler is not a reason to skip the fourth, which has nothing to do with it.</p>
+<p>Handlers run in registration order. If one raises an error, it is reported to stderr and the
+remaining handlers continue.</p>
 <h2 id="when-something-is-wrong"><a class="header" href="#when-something-is-wrong">When something is wrong</a></h2>
-<p>A config that cannot be read is fatal, and reported the way Lua wrote it:</p>
-<pre><code>desk config: /home/me/.config/desk/init.lua:6: syntax error near 'is'
+<p>A config file that cannot be read or parsed is fatal, reported with file and line:</p>
+<pre><code class="language-text">temp config: /home/me/.config/temp/init.lua:6: syntax error near 'is'
 </code></pre>
-<p>A template silently missing from the listing would read as "desk lost my template" rather than
-"line 6 has a typo", so desk stops instead.</p>
-<h2 id="desk-doctor"><a class="header" href="#desk-doctor"><code>desk doctor</code></a></h2>
-<pre><code class="language-sh">desk doctor              # the local setup
-desk doctor --machines   # and whether every registered machine answers
+<h2 id="temp-doctor"><a class="header" href="#temp-doctor"><code>temp doctor</code></a></h2>
+<pre><code class="language-sh">temp doctor
 </code></pre>
-<p>One command for "why is this not working". It checks the tools desk shells out to (nix, oslo, git,
-rsync, ssh, git-flow, git-rel), the git identity a new project needs to make its first commit, that
-each store file parses rather than merely exists, that a template root is reachable and its
-templates have their files, and whether the env hook is loaded in this shell.</p>
-<p>Every failure prints the command that fixes it. A diagnosis you have to go and interpret is a second
-problem, not a solution to the first:</p>
-<pre><code> ! git identity      no user.name or user.email
-     → git config --global user.email you@example.com
- ! env hook          not loaded in this shell
-     → add to your rc: eval "$(desk env hook bash)"
-</code></pre>
-<p>It exits non-zero only on a real failure; warnings are things to look at, not things that stopped
-working.</p>
+<p>Checks the tools <code>temp</code> relies on (<code>git</code>, <code>git-flow</code>), inspects the unified store (<code>templates</code>,
+<code>agents</code>, <code>skills</code>, and <code>rules</code> counts), and reports detected coding tools. Every warning or failure
+prints a concrete fix, and <code>temp doctor</code> exits non-zero only on a hard failure.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="shell-completions"><a class="header" href="#shell-completions">Shell completions</a></h1>
-<p>Generate completion scripts:</p>
-<pre><code class="language-sh">desk completions bash
-desk completions zsh
-desk completions fish
+<p>Generate completion scripts for bash, zsh, or fish:</p>
+<pre><code class="language-sh">temp completions bash
+temp completions zsh
+temp completions fish
+</code></pre>
+<p>To enable them in your shell configuration:</p>
+<pre><code class="language-sh"># bash
+eval "$(temp completions bash)"
+
+# zsh
+eval "$(temp completions zsh)"
+
+# fish
+temp completions fish | source
 </code></pre>
 
                     </main>

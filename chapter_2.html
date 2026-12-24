@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>Installation - desk</title>
+        <title>Installation - temp</title>
 
 
         <!-- Custom HTML head -->
@@ -120,7 +120,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">desk</h1>
+                    <h1 class="menu-title">temp</h1>
 
                     <div class="right-buttons">
                         <a href="print.html" title="Print this book" aria-label="Print this book">
@@ -154,16 +154,23 @@
                     <main>
                         <h1 id="installation"><a class="header" href="#installation">Installation</a></h1>
 <p>Build locally with the repo recipes (<code>.make.lua</code>, via <a href="https://github.com/termworks/oslo">oslo</a>):</p>
-<pre><code class="language-sh">make build
+<pre><code class="language-sh">nix develop .#ci
+oslo make build
 </code></pre>
-<p>The binary is written to <code>./desk</code>.</p>
+<p>(Inside an <code>oslo</code> prompt in the repository, <code>make</code> runs <code>oslo make</code> directly.)</p>
+<p>The static musl binary is written to <code>./temp</code>. For a faster dynamic build against the host libc
+while iterating, use <code>oslo make build-gnu</code>.</p>
 <p>Run the local verification gate:</p>
-<pre><code class="language-sh">make verify
-make build
-make clean
+<pre><code class="language-sh">oslo make verify
+oslo make build
+oslo make clean
 </code></pre>
-<p>Install into <code>~/.local/bin</code>:</p>
-<pre><code class="language-sh">make install
+<p>Install the binary into <code>~/.local/bin</code> and mirror bundled assets from <code>config/</code> into
+<code>~/.config/temp</code>:</p>
+<pre><code class="language-sh">oslo make install
+</code></pre>
+<p>Initialize your unified store and seed the bundled templates, starter agents, and starter skills:</p>
+<pre><code class="language-sh">temp init --seed
 </code></pre>
 
                     </main>
@@ -174,7 +181,7 @@ make clean
                                 <i class="fa fa-angle-left"></i>
                             </a>
 
-                            <a rel="next prefetch" href="projects.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="templates.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <i class="fa fa-angle-right"></i>
                             </a>
 
@@ -188,7 +195,7 @@ make clean
                         <i class="fa fa-angle-left"></i>
                     </a>
 
-                    <a rel="next prefetch" href="projects.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="templates.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <i class="fa fa-angle-right"></i>
                     </a>
             </nav>

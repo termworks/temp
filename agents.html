@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>Agents, Skills &amp; Rules - desk</title>
+        <title>Agents, Skills &amp; Rules - temp</title>
 
 
         <!-- Custom HTML head -->
@@ -120,7 +120,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">desk</h1>
+                    <h1 class="menu-title">temp</h1>
 
                     <div class="right-buttons">
                         <a href="print.html" title="Print this book" aria-label="Print this book">
@@ -153,38 +153,105 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="agents-skills-and-rules"><a class="header" href="#agents-skills-and-rules">Agents, skills, and rules</a></h1>
-<p><code>desk</code> manages one canonical set of coding-agent configuration and applies it across every
-installed tool on your machine: Claude Code, Codex, OpenCode, Gemini CLI / Antigravity, Muse, and Magi.</p>
-<h2 id="skills"><a class="header" href="#skills">Skills</a></h2>
-<p>A skill is a folder containing a <code>SKILL.md</code> (plus optional <code>references/</code>, <code>scripts/</code>, <code>assets/</code>).</p>
-<pre><code class="language-sh">desk skill install https://github.com/owner/repo   # inspects skills/, opens interactive tree picker
-desk skill install https://github.com/owner/repo --all
-desk skill update [NAME]                           # refresh git-installed skills from upstream
-desk skill pull                                    # mirror skills locally and symlink into agents
-desk skill list                                    # show symlink status per agent folder
-</code></pre>
-<p>Pulled skills live in <code>~/.local/share/desk/server/skills/</code> and are symlinked into
-<code>~/.claude/skills</code>, <code>~/.codex/skills</code>, <code>~/.agents/skills</code>, and <code>~/.config/magi/skills</code> (override with <code>DESK_SKILL_TARGETS</code>).</p>
+<p><code>temp</code> manages one canonical set of coding-agent configuration in <code>~/.local/share/temp</code> (or
+<code>$TEMP_DATA</code>) and applies it across every installed tool on your machine: Claude Code, OpenCode,
+Gemini CLI / Antigravity, Codex, Muse, and Magi.</p>
 <h2 id="agent-profiles"><a class="header" href="#agent-profiles">Agent profiles</a></h2>
-<p>An agent profile is an <code>AGENT.md</code> with YAML frontmatter (<code>name</code>, <code>description</code>, <code>model</code>, <code>thinking</code>,
-<code>mode</code>, <code>memory</code> / <code>stateless</code>, <code>agents</code>, <code>skills</code>, <code>tools.allow</code>, <code>tools.ask</code>, <code>tools.deny</code>, <code>default</code>)
-and a Markdown prompt body.</p>
-<p>Magi profiles are rendered directly into <code>~/.config/magi/profiles/&lt;name&gt;.md</code> (honoring <code>mode</code>, <code>thinking</code>,
-<code>memory: none</code> / <code>stateless: true</code>, <code>skills_preload</code>, <code>agents</code>, and Magi grant shorthands).</p>
-<pre><code class="language-sh">desk agent new reviewer "Reviews diffs for bugs"
-desk agent edit reviewer
-desk agent pull --notes
+<p>An agent profile lives at <code>~/.local/share/temp/agents/&lt;name&gt;/AGENT.md</code> with YAML frontmatter
+(<code>name</code>, <code>description</code>, <code>model</code>, <code>thinking</code>, <code>mode</code>, <code>memory</code> / <code>stateless</code>, <code>agents</code>, <code>skills</code>,
+<code>tools.allow</code>, <code>tools.ask</code>, <code>tools.deny</code>, <code>default</code>) and a Markdown prompt body.</p>
+<p>Magi profiles are rendered directly into <code>~/.config/magi/profiles/&lt;name&gt;.md</code> (honoring <code>mode</code>,
+<code>thinking</code>, <code>memory: none</code> / <code>stateless: true</code>, <code>skills_preload</code>, <code>agents</code>, and Magi grant
+shorthands).</p>
+<pre><code class="language-sh">temp agent list
+temp agent show reviewer
+temp agent show reviewer --render claude
+temp agent new reviewer "Reviews diffs for bugs"
+temp agent edit reviewer
+temp agent rm reviewer
+temp agent seed
+temp agent apply --notes
 </code></pre>
-<p><code>desk agent pull</code> renders each profile into every installed tool's native format. Where a tool
-cannot express a rule, the stricter reading wins and is reported with <code>--notes</code>.</p>
+<p><code>temp agent apply</code> renders each profile into every installed tool's native format, refreshes skill
+symlinks, and writes global rules. Where a tool cannot express a rule, the stricter reading wins
+and is reported with <code>--notes</code>.</p>
+<h2 id="skills-agent-skills-specification"><a class="header" href="#skills-agent-skills-specification">Skills (Agent Skills specification)</a></h2>
+<p><code>temp</code> implements the open <a href="https://agentskills.io/specification">Agent Skills specification</a>.
+Each skill is a directory under <code>~/.local/share/temp/skills/&lt;name&gt;/</code> containing a required
+<code>SKILL.md</code> (YAML frontmatter + Markdown instructions) and optional progressive-disclosure folders:</p>
+<pre><code class="language-text">~/.local/share/temp/skills/&lt;name&gt;/
+├── SKILL.md        # Required: YAML frontmatter + instructions (recommended &lt;= 500 lines / &lt; 5,000 tokens)
+├── scripts/        # Optional: executable scripts (+x preserved on install and auto-set by add-file)
+├── references/     # Optional: detailed documentation loaded on demand
+└── assets/         # Optional: templates, schemas, and static resources
+</code></pre>
+<h3 id="supported-skillmd-frontmatter"><a class="header" href="#supported-skillmd-frontmatter">Supported <code>SKILL.md</code> frontmatter</a></h3>
+<div class="table-wrapper"><table><thead><tr><th>Field</th><th>Required</th><th>Spec constraints</th></tr></thead><tbody>
+<tr><td><code>name</code></td><td>Yes</td><td>1–64 chars, lowercase <code>a-z</code>, <code>0-9</code>, <code>-</code> only; no leading/trailing <code>-</code> or <code>--</code>; must match directory name</td></tr>
+<tr><td><code>description</code></td><td>Yes</td><td>1–1,024 chars; describes what the skill does and when to activate it</td></tr>
+<tr><td><code>license</code></td><td>No</td><td>License identifier (e.g. <code>MIT</code>, <code>Apache-2.0</code>) or bundled license reference</td></tr>
+<tr><td><code>compatibility</code></td><td>No</td><td>Max 500 chars; environment, tool, package, or network requirements</td></tr>
+<tr><td><code>metadata</code></td><td>No</td><td>Key-value string map (e.g. <code>author</code>, <code>version</code>)</td></tr>
+<tr><td><code>allowed-tools</code></td><td>No</td><td>Experimental space-delimited list of pre-approved tools</td></tr>
+</tbody></table>
+</div>
+<h3 id="commands"><a class="header" href="#commands">Commands</a></h3>
+<pre><code class="language-sh">temp skill list [--raw|--json]                           # list skills, spec status, layout (S/R/A), and symlinks
+temp skill show NAME [--json]                            # inspect parsed frontmatter, budget, validation, and files
+temp skill validate [NAME|PATH...] [--strict] [--json]   # validate against agentskills.io/specification
+temp skill fix [NAME|PATH...] [--dry-run]                # auto-fix frontmatter metadata, name, allowed-tools, and script +x
+temp skill prompt [NAME...] [--format xml|markdown|json] # emit &lt;available_skills&gt; catalog for system prompts
+temp skill props NAME|PATH                               # print parsed SKILL.md frontmatter as JSON
+temp skill export NAME [FILE.skill]                      # package a skill into a portable .skill archive
+temp skill import ARCHIVE [--name N] [--force]           # import skill(s) from a .skill / .tar.gz archive
+temp skill new my-skill "Description" --license MIT --full
+temp skill add-file my-skill scripts/check.sh            # create script (+x), reference, or asset file
+temp skill edit my-skill [FILE]                          # edit SKILL.md or any bundled file in $EDITOR
+temp skill install https://github.com/owner/repo         # interactive tree picker on TTY + post-install spec check
+temp skill install https://github.com/owner/repo --all   # install all discovered skills
+temp skill install https://github.com/owner/repo --ref main --path skills/my-skill
+temp skill update [NAME...]                              # refresh git-installed skills from upstream
+temp skill link                                          # re-symlink all skills into configured targets
+temp skill rm my-skill
+temp skill seed
+</code></pre>
+<p><code>temp skill validate</code> checks all required frontmatter fields, name/directory matching, character and
+length limits, unexpected frontmatter keys, progressive-disclosure budgets (<code>&lt;= 500</code> lines,
+<code>&lt; 5,000</code> estimated tokens), broken relative links to <code>scripts/</code> / <code>references/</code> / <code>assets/</code>, and
+missing <code>+x</code> permissions on scripts. Pass <code>--strict</code> to fail on warnings too.</p>
+<p><code>temp skill prompt</code> emits the standard <code>&lt;available_skills&gt;</code> XML catalog block (or <code>--format markdown</code>
+/ <code>--format json</code>) for Tier-1 progressive disclosure in any agent runtime.</p>
+<p>Git-installed skills record their upstream URL, ref, subpath, and selected files in
+<code>.temp-origin.json</code> inside the skill folder so <code>temp skill update</code> can refresh them cleanly.</p>
+<p>Skills are symlinked directly from <code>~/.local/share/temp/skills/&lt;name&gt;</code> into <code>~/.claude/skills</code>,
+<code>~/.codex/skills</code>, <code>~/.agents/skills</code>, and <code>~/.config/magi/skills</code>. Override target directories
+with <code>TEMP_SKILL_TARGETS</code> (colon-separated) or <code>temp.skills.targets</code> in <code>init.lua</code>.</p>
 <h2 id="rules"><a class="header" href="#rules">Rules</a></h2>
-<p>Standing instructions live in <code>AGENTS.md</code>:</p>
+<p>Standing instructions live under <code>~/.local/share/temp/rules/&lt;scope&gt;/AGENTS.md</code>:</p>
+<pre><code class="language-sh">temp rule list                 # list all rule scopes in store
+temp rule show [global|SCOPE]  # print rules (defaults to global)
+temp rule edit [global|SCOPE]  # edit rules in $EDITOR
+temp rule set global FILE      # import a local file into a rule scope
+temp rule apply                # write global rules to installed coding tools
+temp rule rm SCOPE             # remove rules for a scope
+</code></pre>
 <ul>
-<li><strong>Global rules</strong> (<code>desk rules edit</code>) are written into each installed tool's home directory
-(<code>~/.claude/CLAUDE.md</code>, <code>~/.gemini/GEMINI.md</code>, <code>~/.codex/AGENTS.md</code>, <code>~/.config/magi/AGENTS.md</code>, etc.).</li>
-<li><strong>Project rules</strong> (<code>desk rules edit --project NAME</code>) are written into that project's <code>AGENTS.md</code>
-— the only file <code>desk</code> ever writes inside a project checkout.</li>
+<li><strong>Global rules</strong> (<code>rules/global/AGENTS.md</code>) are written by <code>temp rule apply</code> (and
+<code>temp agent apply</code>) into each installed tool's home directory (<code>~/.claude/CLAUDE.md</code>,
+<code>~/.gemini/GEMINI.md</code>, <code>~/.config/opencode/AGENTS.md</code>, <code>~/.codex/AGENTS.md</code>,
+<code>~/.config/muse/AGENTS.md</code>, <code>~/.config/magi/AGENTS.md</code>). <code>temp</code> only overwrites rule files it
+manages and leaves user-authored files untouched.</li>
+<li><strong>Named rules</strong> (<code>rules/&lt;scope&gt;/AGENTS.md</code>) let you keep reusable rule sets in the store for
+inspection, editing, full-text search (<code>temp search</code>), and peer syncing.</li>
 </ul>
+<h2 id="peer-to-peer-sync"><a class="header" href="#peer-to-peer-sync">Peer-to-peer sync</a></h2>
+<p>Use <code>temp sync</code> to synchronize <code>templates</code>, <code>agents</code>, <code>skills</code>, and <code>rules</code> across machines over
+<code>knot</code> QUIC pipes (<code>knot sync temp</code>):</p>
+<pre><code class="language-sh">temp sync                      # bidirectional sync of all scopes
+temp sync --dry-run            # preview pending changes
+temp sync --pull               # pull newer files from peers
+temp sync --push               # push local changes to peers
+</code></pre>
 
                     </main>
 

@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>Templates - desk</title>
+        <title>Templates - temp</title>
 
 
         <!-- Custom HTML head -->
@@ -120,7 +120,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">desk</h1>
+                    <h1 class="menu-title">temp</h1>
 
                     <div class="right-buttons">
                         <a href="print.html" title="Print this book" aria-label="Print this book">
@@ -153,45 +153,49 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="templates"><a class="header" href="#templates">Templates</a></h1>
-<p>Templates are copied safely with conflict detection, optional dry-runs, and
-explicit symlink handling.</p>
-<pre><code class="language-sh">desk template add base --description "Base app" --path ./template
-desk template apply base /tmp/new-app --name new_app --dry-run
-desk template apply base /tmp/new-app --name new_app --skip-existing
+<p>Templates are copied safely with conflict detection, optional dry-runs, Lua hooks, and explicit
+symlink handling.</p>
+<pre><code class="language-sh">temp template list
+temp template show rust
+temp template new my-base "Base app"
+temp template edit my-base
+temp template install https://github.com/owner/repo
+temp template apply rust /tmp/new-app --name new_app --dry-run
+temp template apply rust /tmp/new-app --name new_app --skip-existing
 </code></pre>
-<p><code>--name</code> is optional only when the target path does not exist. In that case,
-desk creates the directory and uses its final path component as the project
-name:</p>
-<pre><code class="language-sh">desk template apply base /tmp/new-app
+<p><code>temp new</code> is a direct shortcut for <code>temp template apply</code>:</p>
+<pre><code class="language-sh">temp new rust /tmp/new-app
+</code></pre>
+<p><code>--name</code> is optional only when the target path does not exist. In that case, <code>temp</code> creates the
+directory and uses its final path component as the project name:</p>
+<pre><code class="language-sh">temp new go /tmp/new-app
 # creates /tmp/new-app and uses new-app as the project name
 </code></pre>
-<p>If the target exists, its path is treated only as the destination and an
-explicit name is required. This means <code>.</code> always requires <code>--name</code>:</p>
-<pre><code class="language-sh">desk template apply base . --name new_app
+<p>If the target exists, its path is treated only as the destination and an explicit <code>--name</code> is
+required. This means <code>.</code> always requires <code>--name</code>:</p>
+<pre><code class="language-sh">temp template apply go . --name new_app
 </code></pre>
-<p>Bundled starter templates are available for Go, Zig, Nim, Rust, C++, and
-Python:</p>
-<pre><code class="language-sh">desk init
-desk template builtins list
-desk template apply go /tmp/my-go-tool --name my_go_tool
-desk template apply zig /tmp/my-zig-tool --name my_zig_tool
-desk template apply nim /tmp/my-nim-tool --name my_nim_tool
-desk template apply rust /tmp/my-rust-lib --name my_rust_lib
-desk template apply cpp /tmp/my-cpp-lib --name my_cpp_lib
-desk template apply python /tmp/my-python-tool --name my_python_tool
+<p>Seed the bundled starter templates into your store (<code>~/.local/share/temp/templates</code>) with
+<code>temp init --seed</code> or <code>temp template seed</code>:</p>
+<pre><code class="language-sh">temp init --seed
+temp template list
+temp new go /tmp/my-go-tool --name my_go_tool
+temp new zig /tmp/my-zig-tool --name my_zig_tool
+temp new nim /tmp/my-nim-tool --name my_nim_tool
+temp new rust /tmp/my-rust-lib --name my_rust_lib
+temp new cpp /tmp/my-cpp-lib --name my_cpp_lib
+temp new python /tmp/my-python-tool --name my_python_tool
 </code></pre>
-<p>Python defaults to the <code>nix</code> flavour: Python, the build backend, pytest, and
-Ruff are composed with <code>python.withPackages</code> in <code>flake.nix</code>, and no virtual
-environment is created. Optional environment-manager flavours keep the manager
-itself available through Nix:</p>
-<pre><code class="language-sh">desk template apply python /tmp/my-uv-tool --name my_uv_tool --flavour uv
-desk template apply python /tmp/my-pixi-tool --name my_pixi_tool --flavour pixi
-desk template apply python /tmp/my-mamba-tool --name my_mamba_tool --flavour micromamba
+<p>Python defaults to the <code>nix</code> flavour: Python, the build backend, pytest, and Ruff are composed with
+<code>python.withPackages</code> in <code>flake.nix</code>, and no virtual environment is created. Optional
+environment-manager flavours keep the manager itself available through Nix:</p>
+<pre><code class="language-sh">temp new python /tmp/my-uv-tool --name my_uv_tool --flavour uv
+temp new python /tmp/my-pixi-tool --name my_pixi_tool --flavour pixi
+temp new python /tmp/my-mamba-tool --name my_mamba_tool --flavour micromamba
 </code></pre>
-<p><code>--flavor</code> is accepted as an alias for <code>--flavour</code>. The generated <code>.make.lua</code>
-provides <code>make setup</code>; the <code>uv</code>, <code>pixi</code>, and <code>micromamba</code> flavours create their
-respective local environments only when that recipe, or one that depends on it,
-is run.</p>
+<p><code>--flavor</code> is accepted as an alias for <code>--flavour</code>. The generated <code>.make.lua</code> provides <code>make setup</code>;
+the <code>uv</code>, <code>pixi</code>, and <code>micromamba</code> flavours create their respective local environments only when
+that recipe, or one that depends on it, is run.</p>
 <h2 id="build-systems"><a class="header" href="#build-systems">Build systems</a></h2>
 <p><code>.make.lua</code> is a task runner, not a build system. It runs the commands of whatever build system the
 project uses, so <code>make build</code> means <code>cmake --build</code> or <code>xmake build</code> or <code>go build</code> depending on the
@@ -222,8 +226,8 @@ contents are installed into <code>~/.config/&lt;project&gt;/</code> — <code>co
 <p>The <code>config/</code> it installs is the one at the top of the checkout — asked of git, not assumed from
 the working directory — so it works from any directory in the tree. Each entry is mirrored on its
 own, so files you added to the destination yourself are left alone.</p>
-<p>desk installs its own templates the same way: they live in <code>config/templates/</code> in the checkout, and
-<code>make configs</code> puts them in <code>~/.config/desk/templates/</code>.</p>
+<p><code>temp</code> installs its own templates the same way: they live in <code>config/templates/</code> in the checkout,
+and <code>oslo make configs</code> puts them in <code>~/.config/temp/templates/</code>.</p>
 <h3 id="releasing"><a class="header" href="#releasing">Releasing</a></h3>
 <p>Every template ships the same <code>.github/workflows/release.yml</code>, and it is the same one in every
 language — only the build command and what goes in the tarball differ.</p>
@@ -246,9 +250,11 @@ conda package, so there is no arm64 toolchain for the flake to unpack.</p>
 <p><code>workflow_dispatch</code> takes an existing tag, for rebuilding an asset that failed without cutting
 another release.</p>
 <h3 id="a-generated-project-is-a-repository"><a class="header" href="#a-generated-project-is-a-repository">A generated project is a repository</a></h3>
-<p><code>desk template apply</code> finishes by running <code>git init</code>, staging what it wrote, and <code>git flow init -d --preset=classic</code>, so a new project starts on <code>develop</code> with <code>main</code> beside it, the <code>feature/</code>,
-<code>release/</code> and <code>hotfix/</code> prefixes configured, and one commit holding the generated files. The
-recipes assume this: <code>make release</code> runs <code>git-rel</code>, which refuses to run anywhere but <code>develop</code>.</p>
+<p><code>temp template apply</code> (and <code>temp new</code>) finishes by running <code>git init</code>, staging what it wrote, and
+<code>git flow init -d --preset=classic</code>, so a new project starts on <code>develop</code> with <code>main</code> beside it,
+the <code>feature/</code>, <code>release/</code> and <code>hotfix/</code> prefixes configured, and one commit holding the generated
+files. The recipes assume this: <code>make release</code> runs <code>git-rel</code>, which refuses to run anywhere but
+<code>develop</code>.</p>
 <p>Staging is not a nicety. A flake only sees files git knows about, so a repository where nothing is
 tracked answers <code>nix develop</code> with <code>Path 'flake.nix' ... is not tracked by Git</code> — and <code>.env.lua</code>
 brings that shell up on every <code>cd</code>.</p>
@@ -261,7 +267,7 @@ never what was wanted</li>
 still created, and the line names which of the two it was</li>
 </ul>
 <h3 id="where-the-version-lives"><a class="header" href="#where-the-version-lives">Where the version lives</a></h3>
-<p>There is no version file of desk's own. Each generated project keeps its version where its own
+<p>There is no version file of <code>temp</code>'s own. Each generated project keeps its version where its own
 language already keeps it, which is also where <a href="https://github.com/bresilla"><code>veri</code></a> — the bumper
 behind <code>make release</code> — looks for it:</p>
 <div class="table-wrapper"><table><thead><tr><th>template</th><th>version read from</th></tr></thead><tbody>
@@ -320,28 +326,28 @@ make build
 <p>Zig is not offered as a C or C++ flavour. It compiles both perfectly well, but its build system
 assumes zig-as-compiler and does not drive a host gcc or clang, which is the choice these templates
 exist to give. Zig remains the build system for Zig.</p>
+<h2 id="placeholders-and-layering"><a class="header" href="#placeholders-and-layering">Placeholders and layering</a></h2>
 <p>Template placeholders are replaced in both file contents and file names, so
-<code>{{snake_name}}.nimble</code> becomes <code>my_nim_tool.nimble</code>. The set is <code>{{PROJECT_NAME}}</code>,
+<code>{{snake_name}}.nimble</code> becomes <code>my_nim_tool.nimble</code>. The built-in set is <code>{{PROJECT_NAME}}</code>,
 <code>{{project_name}}</code>, <code>{{PROJECT-NAME}}</code>, <code>{{project-name}}</code>, <code>{{NAME}}</code>, <code>{{name}}</code>,
 <code>{{kebab_name}}</code>, <code>{{snake_name}}</code>, <code>{{PascalName}}</code> and <code>{{Snake_name}}</code> — the last two for
 languages whose identifiers must start with a capital: <code>DemoThing</code> for a Haskell module,
 <code>Demo_thing</code> for an OCaml one. <code>{{year}}</code> is the year the project was generated, for the copyright
 line in <code>LICENSE</code>.</p>
-<p>Templates live on disk, not inside the binary — see <a href="./config.html">Configuration</a>
-for the roots that are searched and how to add your own.</p>
-<p>Every template shares one common base for files like <code>.env.lua</code>, <code>flake.nix</code>,
-<code>README.md</code>, <code>LICENSE</code>, and <code>.gitignore</code>; each language directory overlays its
-own source, build, test, and workflow files. Python adds a shared Python base
-plus one selected environment flavour overlay.</p>
-<p>A generated project is driven by <code>.make.lua</code> and <code>.env.lua</code> rather than a
-Makefile and an <code>.envrc</code>, so the same <code>make build</code> / <code>make test</code> / <code>make verify</code>
-recipes work in every language desk generates.</p>
+<p>Templates live on disk, not inside the binary — see <a href="./config.html">Configuration</a> for the roots that
+are searched and how to add or override your own.</p>
+<p>Every template shares one common base for files like <code>.env.lua</code>, <code>flake.nix</code>, <code>README.md</code>,
+<code>LICENSE</code>, and <code>.gitignore</code>; each language directory overlays its own source, build, test, and
+workflow files. Python adds a shared Python base plus one selected environment flavour overlay.</p>
+<p>A generated project is driven by <code>.make.lua</code> and <code>.env.lua</code> rather than a Makefile and an <code>.envrc</code>,
+so the same <code>make build</code> / <code>make test</code> / <code>make verify</code> recipes work in every language <code>temp</code>
+generates.</p>
 
                     </main>
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="projects.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="chapter_2.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <i class="fa fa-angle-left"></i>
                             </a>
 
@@ -355,7 +361,7 @@ recipes work in every language desk generates.</p>
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="projects.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="chapter_2.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <i class="fa fa-angle-left"></i>
                     </a>
 

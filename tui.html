@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>3-Pillar TUI - desk</title>
+        <title>4-Tab TUI - temp</title>
 
 
         <!-- Custom HTML head -->
@@ -120,7 +120,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">desk</h1>
+                    <h1 class="menu-title">temp</h1>
 
                     <div class="right-buttons">
                         <a href="print.html" title="Print this book" aria-label="Print this book">
@@ -152,37 +152,66 @@
 
                 <div id="content" class="content">
                     <main>
-                        <h1 id="tui"><a class="header" href="#tui">TUI</a></h1>
-<p>The TUI provides a terminal dashboard over the same command/storage logic used
-by the CLI.</p>
-<pre><code class="language-sh">desk tui
-desk tui --snapshot
-desk tui --command "project list"
+                        <h1 id="4-tab-tui"><a class="header" href="#4-tab-tui">4-Tab TUI</a></h1>
+<p>Running <code>temp</code> with no arguments (or <code>temp tui</code>) launches the interactive 4-tab terminal dashboard
+over the unified store.</p>
+<pre><code class="language-sh">temp
+temp tui
+temp tui --snapshot
 </code></pre>
-<p>Inside the TUI, <code>a</code> opens field-based add forms, <code>:</code> opens a command palette,
-and overlays support scrolling for long output.</p>
-<h2 id="the-views"><a class="header" href="#the-views">The views</a></h2>
-<div class="table-wrapper"><table><thead><tr><th></th><th></th></tr></thead><tbody>
-<tr><td><strong>Projects</strong></td><td>every project with the machine it lives on, its path and language</td></tr>
-<tr><td><strong>Machines</strong></td><td>every machine: addresses, how many projects are on it, and what it is — plus a <code>local</code> row for this one</td></tr>
-<tr><td><strong>Templates</strong></td><td>what <code>desk template list</code> shows</td></tr>
-<tr><td><strong>Sync</strong></td><td>the named sync targets</td></tr>
+<p><code>--snapshot</code> renders a static non-interactive snapshot of the store to stdout.</p>
+<h2 id="layout"><a class="header" href="#layout">Layout</a></h2>
+<p>The dashboard is organized around four top-level tabs (<code>1 Templates · 2 Agents · 3 Skills · 4 Rules</code>):</p>
+<div class="table-wrapper"><table><thead><tr><th>Tab</th><th>Key</th><th>What it shows</th></tr></thead><tbody>
+<tr><td><strong>Templates</strong></td><td><code>1</code></td><td>store and bundled scaffolding templates, language, flavours, and description</td></tr>
+<tr><td><strong>Agents</strong></td><td><code>2</code></td><td>canonical <code>AGENT.md</code> profiles and their rendered target status across tools</td></tr>
+<tr><td><strong>Skills</strong></td><td><code>3</code></td><td><code>SKILL.md</code> bundles, <code>agentskills.io</code> spec compliance, resource layout (<code>S/R/A</code>), and symlink status per tool</td></tr>
+<tr><td><strong>Rules</strong></td><td><code>4</code></td><td>global and named <code>AGENTS.md</code> rule scopes</td></tr>
 </tbody></table>
 </div>
-<p>There is no separate "hosts" view: a machine <em>is</em> the host, and how many projects are on it is a
-column rather than a screen. This machine gets a <code>local</code> row even though it is not in the registry —
-a list that answers "where is everything" with everything except here is not answering.</p>
-<p>The OS column comes from whatever <code>desk machine facts</code> last collected, so it is blank until that has
-run once, and is never gathered while the dashboard is opening.</p>
+<p>Each row renders as a 3-line zebra card with a live preview pane on wide terminals (toggle with <code>v</code>,
+or open a full-screen reader modal on narrow terminals). Pressing <code>Enter</code> on a <strong>Template</strong>,
+<strong>Agent</strong>, or <strong>Skill</strong> drills down into its files and rendered targets; inside a <strong>Skill</strong>,
+<code>Tab</code> / <code>[</code> / <code>]</code> switch between <code>All · Scripts · References · Assets · Spec</code>. <code>Esc</code> or <code>Backspace</code>
+pops back up.</p>
 <h2 id="keys"><a class="header" href="#keys">Keys</a></h2>
-<pre><code>↑/↓ move · ←/→ tabs · 1-9 jump to a tab · enter details
-s where · a add · d delete · / filter · : command · r reload · q quit
-</code></pre>
-<p><code>s</code> on a project shows how to reach it — the path if it is here, the ssh command if it is not. It
-prints rather than connects: the TUI owns the terminal, so it cannot hand it to ssh and give it
-back. Copy the line, or leave the TUI and run <code>desk ssh NAME</code>.</p>
-<p><code>enter</code> and <code>d</code> act on the project on <em>that host</em>: with the same name on two machines, the row you
-are on is the one that is opened or removed.</p>
+<h3 id="navigation"><a class="header" href="#navigation">Navigation</a></h3>
+<div class="table-wrapper"><table><thead><tr><th>Key</th><th>Action</th></tr></thead><tbody>
+<tr><td><code>1</code> / <code>2</code> / <code>3</code> / <code>4</code></td><td>Switch tab (<code>Templates</code> · <code>Agents</code> · <code>Skills</code> · <code>Rules</code>)</td></tr>
+<tr><td><code>[</code> / <code>]</code> or <code>Tab</code> / <code>Shift-Tab</code></td><td>Cycle tabs (or sub-scopes inside drill-down)</td></tr>
+<tr><td><code>j</code> / <code>k</code> / <code>↑</code> / <code>↓</code></td><td>Move card selection</td></tr>
+<tr><td><code>h</code> / <code>l</code> / <code>PgUp</code> / <code>PgDn</code> / <code>b</code> / <code>f</code></td><td>Previous / next page (or drill in / back)</td></tr>
+<tr><td><code>g</code> / <code>G</code></td><td>Jump to first / last item</td></tr>
+<tr><td><code>Enter</code></td><td>Drill into Template / Agent / Skill, or open full reader</td></tr>
+<tr><td><code>Esc</code> / <code>Backspace</code></td><td>Pop drill-down layer or clear active filter</td></tr>
+<tr><td><code>J</code> / <code>K</code> / <code>Ctrl-D</code> / <code>Ctrl-U</code></td><td>Scroll preview pane</td></tr>
+<tr><td><code>v</code></td><td>Toggle preview pane (or open reader modal on narrow screens)</td></tr>
+</tbody></table>
+</div>
+<h3 id="editing-skills-search--sync"><a class="header" href="#editing-skills-search--sync">Editing, skills, search &amp; sync</a></h3>
+<div class="table-wrapper"><table><thead><tr><th>Key</th><th>Action</th></tr></thead><tbody>
+<tr><td><code>e</code></td><td>Open selected template, agent, skill, or rule in <code>$EDITOR</code></td></tr>
+<tr><td><code>a</code></td><td>Create a new item in the current tab (opens directly in <code>$EDITOR</code>)</td></tr>
+<tr><td><code>d</code></td><td>Delete selected store item (Yes/No confirmation)</td></tr>
+<tr><td><code>i</code></td><td>Install a template or skill from a git URL, <code>owner/repo</code>, or local path</td></tr>
+<tr><td><code>u</code></td><td>Update git-installed skill(s) from upstream</td></tr>
+<tr><td><code>V</code></td><td>Validate selected skill (or all skills) against <code>agentskills.io/specification</code></td></tr>
+<tr><td><code>W</code></td><td>Auto-fix selected skill (move extra fields to <code>metadata</code>, normalize <code>allowed-tools</code>, <code>chmod +x</code> scripts)</td></tr>
+<tr><td><code>X</code></td><td>Preview <code>&lt;available_skills&gt;</code> XML prompt catalog</td></tr>
+<tr><td><code>p</code></td><td>Apply agents, link skills, and write global rules locally</td></tr>
+<tr><td><code>A</code></td><td>Apply the selected template to a target directory</td></tr>
+<tr><td><code>B</code></td><td>Seed bundled templates, starter agents, and starter skills into the store</td></tr>
+<tr><td><code>S</code></td><td>Open the <code>knot</code> sync menu (<code>knot sync temp</code>: all scopes, dry-run, pull, push, or specific scope)</td></tr>
+<tr><td><code>/</code></td><td>Live filter the current list</td></tr>
+<tr><td><code>F</code> / <code>Ctrl-F</code></td><td>Global full-text search across templates, agents, skills, and rules (<code>Enter</code> jumps, <code>Ctrl-E</code> edits)</td></tr>
+<tr><td><code>C</code></td><td>Edit <code>~/.config/temp/init.lua</code> in <code>$EDITOR</code> (reloads config on exit)</td></tr>
+<tr><td><code>I</code></td><td>Open <code>temp doctor</code> diagnostics modal</td></tr>
+<tr><td><code>r</code></td><td>Reload store and Lua configuration</td></tr>
+<tr><td><code>?</code> / <code>q</code></td><td>Toggle full help · Pop drill-down or quit</td></tr>
+</tbody></table>
+</div>
+<p>Custom keybindings, colors, icons, starting tab, and optional <code>pixy</code> chrome can be configured in
+<code>~/.config/temp/init.lua</code> — see <a href="./config.html">Configuration</a>.</p>
 
                     </main>
 
