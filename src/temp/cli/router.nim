@@ -33,6 +33,10 @@ proc dispatchCommand*(command: string; argsIn: seq[string]) =
     handleConfig(args)
   of "doctor":
     handleDoctor(args)
+  of "backup":
+    handleBackup(args)
+  of "restore":
+    handleRestore(args)
   of "completions", "completion":
     handleCompletions(args)
   of "help":

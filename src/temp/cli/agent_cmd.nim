@@ -3,8 +3,10 @@
 import std/[json, os, sequtils, sets, strutils, tables, terminal]
 
 import ../agents/apply
+import ../agents/audit
 import ../agents/render
 import ../agents/rules
+import ../agents/skill_ops
 import ../agents/skills
 import ../agents/tools
 import ../core/cliargs
@@ -40,25 +42,34 @@ proc showSkillHelp() =
   echo heading("temp agent skill", "Agent Skills (agentskills.io/specification)") & """
 
 
-Usage: temp skill <COMMAND>
+Usage: temp skill <COMMAND> [--project|-p]
 
-  list [--raw|--json]         list skills, spec status, resources, and symlinks
-  show NAME [--json]          inspect SKILL.md properties, budget, and files
+  list [--raw|--json]         list skills, spec & audit status, layout, and targets
+  show NAME [--json]          inspect SKILL.md properties, budget, audit, and files
   validate [NAME|PATH...]     validate against agentskills.io/specification (--strict, --json)
-  fix [NAME|PATH...]          auto-fix frontmatter metadata, name, allowed-tools, and script +x (--dry-run)
+  audit [NAME|PATH...]        security scan for prompt injection & exfil (--block, --json)
+  fix [NAME|PATH...]          auto-fix frontmatter, allowed-tools, and script +x (--dry-run)
+  diff [--json]               compare store skills against all target directories
+  collect [options]           pull unmanaged skills from targets into store (--dry-run, --force)
+  check [NAME...]             check local edits & upstream git commits (--diff, --offline, --json)
   prompt [NAME...]            emit <available_skills> catalog (--format xml|markdown|json)
   props NAME|PATH             print parsed frontmatter properties as JSON
+  hub [list|search QUERY]     list or search configured skill hubs (--hub, --refresh)
   export NAME [FILE.skill]    package a skill into a portable .skill archive
-  import ARCHIVE [options]    import skill(s) from a .skill / .tar.gz archive (--name, --force, --no-link)
+  import ARCHIVE [options]    import from .skill archive (--name, --force, --skip-audit, --no-link)
   new NAME [DESCRIPTION...]   scaffold a spec-compliant skill (--license, --compatibility,
                               --allowed-tools, --author, --version, --full)
   edit NAME [FILE]            edit SKILL.md (or FILE) in $EDITOR
   add-file NAME RELPATH       create a file in scripts/, references/, or assets/
   rm NAME                     remove a skill and refresh links
-  install SOURCE [options]    install from git repo or folder (--all, --ref, --path, --name)
-  update [NAME...]            refresh git-installed skills from upstream
-  link                        re-symlink all skills into configured targets
+  install SOURCE [options]    install from git/path (--all, --ref, --path, --name, --include,
+                              --exclude, --skip-audit, --no-link)
+  update [NAME...]            refresh git-installed skills (--skip-audit, --no-link)
+  link [--dry-run]            sync skills (symlink/copy) into configured targets
   seed [--force]              seed shipped starter skills into store
+
+Global option:
+  -p, --project               operate on current repo's .agents/skills instead of global store
 """
 
 proc showRuleHelp() =
@@ -75,15 +86,18 @@ Usage: temp agent rule <COMMAND>
   rm global|SCOPE             remove rules for a scope
 """
 
-proc resolveSkillTargetDir(arg: string): string =
+proc resolveSkillTargetDir(arg: string; skillsBase = ""): string =
+  let base = if skillsBase.len > 0: skillsBase else: skillsDir()
   let expanded = expandTilde(arg)
   if dirExists(expanded) and (arg.startsWith("./") or arg.startsWith("../") or
       arg.startsWith("/") or arg.startsWith("~/") or
       fileExists(expanded / "SKILL.md")):
     return absolutePath(expanded).normalizedPath()
-  if not validName(arg):
-    die("Invalid skill name: " & arg, 2)
-  skillsDir() / arg
+  let parts = arg.split('/')
+  for p in parts:
+    if not validName(p):
+      die("Invalid skill name: " & arg, 2)
+  resolveStoreSkillDir(arg, base)
 
 proc formatResourceBadge(s: SkillInfo): string =
   var parts: seq[string]
@@ -112,21 +126,28 @@ proc validationToJson(v: SkillValidation): JsonNode =
 
 proc handleSkillSub(argsIn: seq[string]) =
   var args = argsIn
+  let projectMode = popFlag(args, ["-p", "--project"])
   if args.len == 0 or popFlag(args, ["-h", "--help"]):
     showSkillHelp(); return
   let cmd = args[0]
   args.delete(0)
+  let ctx = skillContext(projectMode)
+  let skBase = ctx.skillsBase
+  let skTargets = ctx.targets
 
   case cmd
   of "list", "ls", "l":
     let raw = popFlag(args, ["-r", "--raw"])
     let asJson = popFlag(args, ["--json"])
     rejectUnknownOptions(args)
-    let skills = listSkills()
+    let skills = listSkills(skillsBaseOverride = skBase,
+        targetsOverride = skTargets)
     if asJson:
       var arr = newJArray()
       for s in skills:
         var obj = skillSpecToJson(s.spec, s.dir / "SKILL.md")
+        if s.category.len > 0:
+          obj["category"] = %s.category
         obj["files"] = %s.fileCount
         obj["scripts"] = %s.scriptCount
         obj["references"] = %s.referenceCount
@@ -134,46 +155,55 @@ proc handleSkillSub(argsIn: seq[string]) =
         obj["linked_tools"] = %s.linkedTools
         obj["spec_errors"] = %s.errorCount
         obj["spec_warnings"] = %s.warningCount
+        obj["audit_critical"] = %s.auditCritical
+        obj["audit_high"] = %s.auditHigh
         arr.add(obj)
       echo arr.pretty()
       return
     if skills.len == 0:
-      notice("No skills in store. Install with `temp skill install SOURCE` or `temp skill seed`")
+      notice("No skills in " & skBase & ". Install with `temp skill install SOURCE` or `temp skill seed`")
       return
     if raw:
       for s in skills:
-        echo s.name & "\t" & $s.errorCount & "\t" & $s.warningCount & "\t" & s.dir
+        echo s.name & "\t" & $s.errorCount & "\t" & $s.warningCount & "\t" &
+            $s.auditCritical & "\t" & s.dir
       return
-    let totalTargets = skillTargets().len
+    let totalTargets = skTargets.len
     var rows: seq[seq[string]]
     for s in skills:
       let specMark =
-        if s.errorCount > 0: bad("✗ " & $s.errorCount & "E")
+        if s.auditCritical > 0: bad("✗ SEC")
+        elif s.errorCount > 0: bad("✗ " & $s.errorCount & "E")
+        elif s.auditHigh > 0: warning("! SEC")
         elif s.warningCount > 0: warning("! " & $s.warningCount & "W")
         else: good("✓")
       let linked = $s.linkedTools.len & "/" & $totalTargets & " " &
           s.linkedTools.join(" ")
-      rows.add(@[s.name, specMark, linked.strip(), formatResourceBadge(s),
-          clip(s.description, 46)])
-    echo table(@["Skill", "Spec", "Linked", "Layout", "Description"], rows)
+      let label = if s.category.len > 0: s.category & "/" & s.name else: s.name
+      rows.add(@[label, specMark, linked.strip(), formatResourceBadge(s),
+          clip(s.description, 44)])
+    echo table(@["Skill", "Status", "Targets", "Layout", "Description"], rows)
   of "show", "info":
     let asJson = popFlag(args, ["--json"])
     rejectUnknownOptions(args)
     requireArgs(args, 1, "temp skill show NAME [--json]")
-    let dir = resolveSkillTargetDir(args[0])
+    let dir = resolveSkillTargetDir(args[0], skBase)
     if not dirExists(dir): die("Skill '" & args[0] & "' not found")
     let val = validateSkill(dir)
     let res = classifySkillResources(dir)
     let origin = readSkillOrigin(dir)
+    let auditCfg = appConfig().skillAudit
+    let aud = auditSkill(dir, auditCfg)
     if asJson:
       var obj = skillSpecToJson(val.spec, dir / "SKILL.md")
       obj["validation"] = validationToJson(val)
+      obj["audit"] = auditReportToJson(aud, auditCfg.blockLevel)
       obj["scripts"] = %(res.scripts.mapIt(it.relPath))
       obj["references"] = %(res.references.mapIt(it.relPath))
       obj["assets"] = %(res.assets.mapIt(it.relPath))
       if origin.found:
         obj["origin"] = %*{"url": origin.url, "ref": origin.gitRef,
-            "subpath": origin.subpath}
+            "commit": origin.commit, "subpath": origin.subpath}
       echo obj.pretty()
       return
     let spec = val.spec
@@ -183,12 +213,25 @@ proc handleSkillSub(argsIn: seq[string]) =
       elif val.warnings.len > 0: warning("! valid with " & $val.warnings.len &
           " warning(s)")
       else: good("✓ spec-compliant")
+    let critStr = $aud.criticalCount & " critical, " & $aud.highCount & " high"
+    let highStr = $aud.highCount & " high, " & $aud.mediumCount & " medium"
+    let auditStatus =
+      if aud.criticalCount > 0: bad("✗ " & critStr)
+      elif aud.highCount > 0 or aud.mediumCount > 0: warning("! " & highStr)
+      else: good("✓ clean")
     echo heading(extractFilename(dir), dir)
     var metaPairs: seq[string]
     for k, v in spec.metadata:
       metaPairs.add(k & "=" & v)
+    let origStr =
+      if origin.found:
+        origin.url &
+          (if origin.gitRef.len > 0: "@" & origin.gitRef else: "") &
+          (if origin.commit.len >= 7: " (" & origin.commit[0 ..< 8] & ")" else: "")
+      else: ""
     echo facts([
       ("spec", status),
+      ("audit", auditStatus),
       ("name", spec.name),
       ("description", spec.description),
       ("license", spec.license),
@@ -198,13 +241,15 @@ proc handleSkillSub(argsIn: seq[string]) =
       ("budget", $spec.bodyLines & "/" & $RecommendedMaxLines &
           " lines · ~" & $spec.approxTokens & "/" & $RecommendedMaxTokens &
           " tokens"),
-      ("origin", if origin.found: origin.url & (if origin.gitRef.len > 0: "@" &
-          origin.gitRef else: "") else: ""),
+      ("origin", origStr),
     ])
     for err in val.errors:
       echo "  " & bad("✗ ") & strong(err.field) & ": " & err.message
     for warn in val.warnings:
       echo "  " & warning("! ") & strong(warn.field) & ": " & warn.message
+    for f in aud.findings:
+      echo "  " & bad("[" & $f.severity & ":" & f.ruleId & "] ") & f.relPath &
+          ":" & $f.line & " — " & f.message
     echo ""
     for f in collectFiles(dir):
       let tag =
@@ -216,16 +261,17 @@ proc handleSkillSub(argsIn: seq[string]) =
         else: mute("file ")
       echo "  " & tag & " " & padRight(f.relPath, 42) & mute(padLeft(
           formatBytes(f.size), 10))
-  of "validate", "check", "lint":
+  of "validate", "lint":
     let strict = popFlag(args, ["--strict", "-s"])
     let asJson = popFlag(args, ["--json"])
     rejectUnknownOptions(args)
     var dirs: seq[string]
     if args.len > 0:
       for a in args:
-        dirs.add(resolveSkillTargetDir(a))
+        dirs.add(resolveSkillTargetDir(a, skBase))
     else:
-      for s in listSkills():
+      for s in listSkills(skillsBaseOverride = skBase,
+          targetsOverride = skTargets):
         dirs.add(s.dir)
     if dirs.len == 0:
       if asJson: echo "[]"
@@ -259,15 +305,181 @@ proc handleSkillSub(argsIn: seq[string]) =
         echo "      " & warning("warn  [" & w.field & "] ") & w.message
     if failed > 0:
       quit(1)
+  of "audit":
+    let asJson = popFlag(args, ["--json"])
+    let blockOv = popValue(args, ["--block"], appConfig().skillAudit.blockLevel)
+    rejectUnknownOptions(args)
+    var cfg = appConfig().skillAudit
+    cfg.blockLevel = blockOv
+    var dirs: seq[string]
+    if args.len > 0:
+      for a in args:
+        dirs.add(resolveSkillTargetDir(a, skBase))
+    else:
+      for s in listSkills(skillsBaseOverride = skBase,
+          targetsOverride = skTargets):
+        dirs.add(s.dir)
+    if dirs.len == 0:
+      if asJson: echo "[]"
+      else: notice("No skills to audit")
+      return
+    var reps: seq[SkillAuditReport]
+    var blockedCount = 0
+    for d in dirs:
+      let r = auditSkill(d, cfg)
+      reps.add(r)
+      if auditBlocked(r, cfg.blockLevel):
+        inc blockedCount
+    if asJson:
+      var arr = newJArray()
+      for r in reps:
+        arr.add(auditReportToJson(r, cfg.blockLevel))
+      echo arr.pretty()
+      if blockedCount > 0: quit(1)
+      return
+    echo heading("temp skill audit", "security scan (block >= " &
+        cfg.blockLevel & ")")
+    for r in reps:
+      let mark =
+        if auditBlocked(r, cfg.blockLevel): bad("✗")
+        elif r.findings.len > 0: warning("!")
+        else: good("✓")
+      let summary =
+        if r.findings.len == 0: mute("clean")
+        else: mute($r.criticalCount & "C · " & $r.highCount & "H · " &
+            $r.mediumCount & "M · " & $r.lowCount & "L")
+      echo "  " & mark & " " & padRight(strong(r.name), 22) & summary
+      for f in r.findings:
+        let sevTag =
+          if f.severity == asCritical: bad($f.severity)
+          elif f.severity == asHigh: warning($f.severity)
+          else: info($f.severity)
+        echo "      [" & sevTag & ":" & f.ruleId & "] " & f.relPath & ":" &
+            $f.line & " — " & f.message
+        if f.snippet.len > 0:
+          echo "        " & mute(f.snippet)
+    if blockedCount > 0:
+      quit(1)
+  of "diff":
+    let asJson = popFlag(args, ["--json"])
+    rejectUnknownOptions(args)
+    let diffs = diffSkills(skillsBaseOverride = skBase,
+        targetsOverride = skTargets)
+    if asJson:
+      var arr = newJArray()
+      for d in diffs:
+        arr.add(%*{"target": d.target, "mode": $d.mode, "skill": d.skill,
+            "kind": $d.kind, "detail": d.detail})
+      echo arr.pretty()
+      return
+    if diffs.len == 0:
+      success("All skill targets are in sync with " & skBase)
+      return
+    var rows: seq[seq[string]]
+    for d in diffs:
+      let kindStr =
+        case d.kind
+        of sdkMissing: warning("missing")
+        of sdkOutdated: warning("outdated")
+        of sdkShadowed: bad("shadowed")
+        of sdkUnmanaged: info("unmanaged")
+        of sdkStale: bad("stale")
+      rows.add(@[d.skill, kindStr, $d.mode, d.target, d.detail])
+    echo table(@["Skill", "Status", "Mode", "Target", "Detail"], rows)
+  of "collect":
+    let dryRun = popFlag(args, ["-d", "--dry-run"])
+    let force = popFlag(args, ["-f", "--force"])
+    let skipAudit = popFlag(args, ["--skip-audit"])
+    let targetFilter = popValue(args, ["-t", "--target"])
+    rejectUnknownOptions(args)
+    let rep = collectSkills(dryRun = dryRun, force = force,
+        targetFilter = targetFilter, skipAudit = skipAudit,
+        skillsBaseOverride = skBase, targetsOverride = skTargets)
+    if rep.collected.len == 0 and rep.skipped.len == 0 and rep.blocked.len == 0:
+      notice("No unmanaged skills found in targets")
+      return
+    let tag = if dryRun: " (dry-run)" else: ""
+    for item in rep.collected:
+      echo "  " & good("+ ") & item & tag
+    for item in rep.skipped:
+      caution("Skipped " & item)
+    for item in rep.blocked:
+      caution("Blocked by audit: " & item)
+    if not dryRun:
+      success("Collected " & $rep.collected.len & " skill(s) into " & skBase)
+  of "check":
+    let offline = popFlag(args, ["--offline"])
+    let showDiff = popFlag(args, ["--diff"])
+    let asJson = popFlag(args, ["--json"])
+    rejectUnknownOptions(args)
+    let checks = checkInstalledSkills(args, offline = offline,
+        showDiff = showDiff, skillsBaseOverride = skBase)
+    if asJson:
+      var arr = newJArray()
+      for c in checks:
+        arr.add(%*{"name": c.name, "status": $c.status,
+            "local_commit": c.localCommit, "remote_commit": c.remoteCommit,
+            "local_changed": c.localChanged, "detail": c.detail})
+      echo arr.pretty()
+      return
+    if checks.len == 0:
+      notice("No skills in store")
+      return
+    echo heading("temp skill check", skBase)
+    for c in checks:
+      let sym =
+        case c.status
+        of scsUpToDate: good("✓")
+        of scsLocalOnly: mute("·")
+        of scsUpstreamAhead, scsLocalModified: warning("!")
+        of scsBothDiverged, scsError: bad("✗")
+      echo "  " & sym & " " & padRight(strong(c.name), 22) &
+          padRight($c.status, 16) & mute(c.detail)
+      for ch in c.localChanged:
+        echo "      " & mute(ch)
+      if c.diffText.len > 0:
+        for line in c.diffText.splitLines():
+          echo "      " & line
+  of "hub":
+    let refresh = popFlag(args, ["--refresh"])
+    let extraHubs = popValues(args, ["--hub"])
+    rejectUnknownOptions(args)
+    let sub = if args.len == 0: "list" else: args[0]
+    if args.len > 0: args.delete(0)
+    case sub
+    of "list", "ls":
+      let hubs = appConfig().skillHubs & extraHubs
+      if hubs.len == 0:
+        notice("No skill hubs configured. Add `temp.skills.hubs = { \"owner/repo\" }` to init.lua")
+        return
+      for h in hubs:
+        echo "  " & accent("◆ ") & h
+    of "search", "find":
+      let query = args.join(" ").strip()
+      try:
+        let hits = searchSkillHubs(query, extraHubs = extraHubs,
+            refresh = refresh)
+        if hits.len == 0:
+          notice("No matching hub skills found")
+          return
+        var rows: seq[seq[string]]
+        for h in hits:
+          rows.add(@[h.name, h.hub, $h.fileCount & "f", clip(h.description, 48)])
+        echo table(@["Skill", "Hub", "Files", "Description"], rows)
+      except CatchableError as err:
+        die(err.msg)
+    else:
+      die("Unknown hub subcommand: " & sub & " (use list or search)", 2)
   of "fix":
     let dryRun = popFlag(args, ["-d", "--dry-run"])
     rejectUnknownOptions(args)
     var dirs: seq[string]
     if args.len > 0:
       for a in args:
-        dirs.add(resolveSkillTargetDir(a))
+        dirs.add(resolveSkillTargetDir(a, skBase))
     else:
-      for s in listSkills():
+      for s in listSkills(skillsBaseOverride = skBase,
+          targetsOverride = skTargets):
         dirs.add(s.dir)
     if dirs.len == 0:
       notice("No skills to fix")
@@ -293,7 +505,8 @@ proc handleSkillSub(argsIn: seq[string]) =
     requireArgs(args, 1, "temp skill export NAME [FILE.skill]")
     let outFile = if args.len > 1: args[1] else: ""
     try:
-      let res = exportSkillArchive(args[0], outFile)
+      let res = exportSkillArchive(args[0], outFile,
+          skillsBaseOverride = skBase)
       let specNote =
         if not res.validation.ok(): " [spec: " & $res.validation.errors.len & " error(s)]"
         elif res.validation.warnings.len > 0: " [spec: " &
@@ -306,12 +519,13 @@ proc handleSkillSub(argsIn: seq[string]) =
   of "import", "unpack":
     let nameOv = popValue(args, ["--name"])
     let force = popFlag(args, ["-f", "--force"])
+    let skipAudit = popFlag(args, ["--skip-audit"])
     let noLink = popFlag(args, ["--no-link"])
     rejectUnknownOptions(args)
-    requireArgs(args, 1, "temp skill import ARCHIVE [--name N] [--force] [--no-link]")
+    requireArgs(args, 1, "temp skill import ARCHIVE [--name N] [--force] [--skip-audit] [--no-link]")
     try:
       let imported = importSkillArchive(args[0], nameOverride = nameOv,
-          force = force)
+          force = force, skillsBaseOverride = skBase, skipAudit = skipAudit)
       for item in imported:
         let specNote =
           if not item.validation.ok(): bad("  [spec: " &
@@ -322,14 +536,16 @@ proc handleSkillSub(argsIn: seq[string]) =
         echo "  " & good("✓ ") & accent(item.name) & mute("  (" &
             $item.fileCount & " files)") & specNote
       if not noLink:
-        let lnk = linkSkills()
-        notice("Linked " & $lnk.linked & " skill symlink(s)")
+        let lnk = linkSkills(skillsBaseOverride = skBase,
+            targetsOverride = skTargets)
+        notice("Synced " & $(lnk.linked + lnk.copied) & " target(s)")
     except CatchableError as err:
       die(err.msg)
   of "prompt", "to-prompt":
     let fmt = popValue(args, ["-f", "--format"], "xml")
     rejectUnknownOptions(args)
-    let allSkills = listSkills()
+    let allSkills = listSkills(skillsBaseOverride = skBase,
+        targetsOverride = skTargets)
     var chosen: seq[SkillInfo]
     if args.len == 0:
       chosen = allSkills
@@ -342,7 +558,7 @@ proc handleSkillSub(argsIn: seq[string]) =
             matched = true
             break
         if not matched:
-          let d = resolveSkillTargetDir(name)
+          let d = resolveSkillTargetDir(name, skBase)
           if dirExists(d) and fileExists(d / "SKILL.md"):
             let val = validateSkill(d)
             chosen.add(SkillInfo(name: val.dirName, dir: d, spec: val.spec,
@@ -353,7 +569,7 @@ proc handleSkillSub(argsIn: seq[string]) =
   of "props", "read-properties":
     rejectUnknownOptions(args)
     requireArgs(args, 1, "temp skill props NAME|PATH")
-    let dir = resolveSkillTargetDir(args[0])
+    let dir = resolveSkillTargetDir(args[0], skBase)
     if not fileExists(dir / "SKILL.md"):
       die("SKILL.md not found in " & dir)
     let spec = loadSkillSpec(dir)
@@ -371,8 +587,10 @@ proc handleSkillSub(argsIn: seq[string]) =
     try:
       let created = scaffoldSkill(args[0], desc, license = license,
           compatibility = compat, allowedTools = allowedTools,
-          author = author, version = version, full = full)
-      discard linkSkills()
+          author = author, version = version, full = full,
+          skillsBaseOverride = skBase)
+      discard linkSkills(skillsBaseOverride = skBase,
+          targetsOverride = skTargets)
       success("Created spec-compliant skill " & accent(created.name) &
           " at " & parentDir(created.skillMd))
     except CatchableError as err:
@@ -381,7 +599,7 @@ proc handleSkillSub(argsIn: seq[string]) =
     rejectUnknownOptions(args)
     requireArgs(args, 2, "temp skill add-file NAME RELPATH")
     try:
-      let dst = createSkillFile(args[0], args[1])
+      let dst = createSkillFile(args[0], args[1], skillsBaseOverride = skBase)
       success("Created " & accent(args[0] & "/" & cleanRelPath(args[1])) &
           " at " & dst)
     except CatchableError as err:
@@ -389,12 +607,12 @@ proc handleSkillSub(argsIn: seq[string]) =
   of "edit":
     rejectUnknownOptions(args)
     requireArgs(args, 1, "temp skill edit NAME [FILE]")
-    if not validName(args[0]): die("Invalid skill name: " & args[0], 2)
+    let dir = resolveSkillTargetDir(args[0], skBase)
     let rel = if args.len > 1: cleanRelPath(args[1]) else: "SKILL.md"
-    let target = skillsDir() / args[0] / rel
+    let target = dir / rel
     if not fileExists(target): die("Skill file not found: " & target)
     if not openInEditor(target, appConfig().editor): die("Editor exited with an error")
-    let val = validateSkill(skillsDir() / args[0])
+    let val = validateSkill(dir)
     if not val.ok():
       let note = "Spec check: " & $val.errors.len &
           " error(s) — run `temp skill validate " & args[0] & "`"
@@ -404,15 +622,28 @@ proc handleSkillSub(argsIn: seq[string]) =
     rejectUnknownOptions(args)
     requireArgs(args, 1, "temp skill rm NAME")
     if not validName(args[0]): die("Invalid skill name: " & args[0], 2)
-    if not deleteSkill(args[0]): die("Skill '" & args[0] & "' not found")
-    discard linkSkills()
+    if not deleteSkill(args[0], skillsBaseOverride = skBase):
+      die("Skill '" & args[0] & "' not found")
+    discard linkSkills(skillsBaseOverride = skBase, targetsOverride = skTargets)
     success("Removed skill " & args[0])
   of "link":
+    let dryRun = popFlag(args, ["-d", "--dry-run"])
     rejectUnknownOptions(args)
-    let lnk = linkSkills()
-    success("Skills linked: " & $lnk.linked & " created, " & $lnk.removed & " removed")
+    let lnk = linkSkills(dryRun = dryRun, skillsBaseOverride = skBase,
+        targetsOverride = skTargets)
+    if dryRun:
+      echo heading("temp skill link (dry-run)", skBase)
+      if lnk.actions.len == 0 and lnk.skipped.len == 0:
+        notice("All targets already up to date")
+      for act in lnk.actions:
+        echo "  " & info("› ") & act
+      for s in lnk.skipped:
+        caution("Would skip " & s & ": unmanaged real folder")
+      return
+    success("Skills synced: " & $lnk.linked & " linked, " & $lnk.copied &
+        " copied, " & $lnk.removed & " removed")
     for s in lnk.skipped:
-      caution("Left " & s & " alone: real folder, not a link")
+      caution("Left " & s & " alone: real folder, not managed (use `temp skill collect`)")
   of "seed":
     let force = popFlag(args, ["-f", "--force"])
     rejectUnknownOptions(args)
@@ -422,15 +653,20 @@ proc handleSkillSub(argsIn: seq[string]) =
   of "install":
     let all = popFlag(args, ["--all", "-y", "--yes"])
     let noLink = popFlag(args, ["--no-link"])
+    let skipAudit = popFlag(args, ["--skip-audit"])
     let gitRef = popValue(args, ["--ref", "-b", "--branch"])
     let subpath = popValue(args, ["--path", "--subpath"])
     let nameOv = popValue(args, ["--name"])
+    let includePats = popValues(args, ["--include"])
+    let excludePats = popValues(args, ["--exclude"])
     rejectUnknownOptions(args)
     requireArgs(args, 1, "temp skill install SOURCE [options]")
     let source = try: parseSkillSource(args[0], gitRef, subpath)
       except SkillInstallError as err: die(err.msg, 2); SkillSource()
     var existing = initHashSet[string]()
-    for s in listSkills(): existing.incl(s.name)
+    for s in listSkills(skillsBaseOverride = skBase,
+        targetsOverride = skTargets):
+      existing.incl(s.name)
     var tmpDir = ""
     var repoDir = ""
     defer:
@@ -444,7 +680,8 @@ proc handleSkillSub(argsIn: seq[string]) =
       else:
         repoDir = source.path
 
-      var discovered = discoverSkills(repoDir, source.repoName, source.subpath)
+      var discovered = discoverSkills(repoDir, source.repoName, source.subpath,
+          includePats = includePats, excludePats = excludePats)
       for i in 0 ..< discovered.len:
         discovered[i].existsLocally = discovered[i].name in existing
 
@@ -471,8 +708,9 @@ proc handleSkillSub(argsIn: seq[string]) =
         selected[0].name = sanitizeSkillName(nameOv)
 
       for sk in selected:
-        writeSkillFromSelection(sk, source, repoDir)
-        let val = validateSkill(skillsDir() / sk.name)
+        writeSkillFromSelection(sk, source, repoDir,
+            skillsBaseOverride = skBase, skipAudit = skipAudit)
+        let val = validateSkill(skBase / sk.name)
         let specNote =
           if not val.ok(): bad("  [spec: " & $val.errors.len & " error(s)]")
           elif val.warnings.len > 0: warning("  [spec: " & $val.warnings.len &
@@ -481,22 +719,26 @@ proc handleSkillSub(argsIn: seq[string]) =
         echo "  " & good("✓ ") & accent(sk.name) & mute("  (" &
             $sk.relFiles.len & " files)") & specNote
       if not noLink:
-        let lnk = linkSkills()
-        notice("Linked " & $lnk.linked & " skill symlink(s)")
+        let lnk = linkSkills(skillsBaseOverride = skBase,
+            targetsOverride = skTargets)
+        notice("Synced " & $(lnk.linked + lnk.copied) & " target(s)")
     except CatchableError as err:
       die(err.msg)
   of "update":
     let noLink = popFlag(args, ["--no-link"])
+    let skipAudit = popFlag(args, ["--skip-audit"])
     rejectUnknownOptions(args)
     try:
-      let res = updateInstalledSkills(args)
+      let res = updateInstalledSkills(args, skillsBaseOverride = skBase,
+          skipAudit = skipAudit)
       success("Updated " & $res.updated & " skill(s), skipped " & $res.skipped)
       for name in res.details:
-        let val = validateSkill(skillsDir() / name)
+        let val = validateSkill(resolveStoreSkillDir(name, skBase))
         if not val.ok():
           caution(name & ": " & $val.errors.len & " spec error(s)")
       if not noLink and res.updated > 0:
-        discard linkSkills()
+        discard linkSkills(skillsBaseOverride = skBase,
+            targetsOverride = skTargets)
     except CatchableError as err:
       die(err.msg)
   else:

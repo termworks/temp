@@ -255,9 +255,13 @@ proc doctorLines*(root: string): seq[string] =
 
   var skillErrors = 0
   var skillWarnings = 0
+  var auditCrit = 0
+  var auditHigh = 0
   for s in skills:
     if s.errorCount > 0: inc skillErrors
     elif s.warningCount > 0: inc skillWarnings
+    auditCrit += s.auditCritical
+    auditHigh += s.auditHigh
 
   result = @[
     "Store:         " & root,
@@ -278,7 +282,7 @@ proc doctorLines*(root: string): seq[string] =
     "  Agents       " & $profs.len,
     "  Skills       " & $skills.len & "  (" & $(skills.len - skillErrors -
         skillWarnings) & " spec-clean · " & $skillWarnings & " warn · " &
-        $skillErrors & " err)",
+        $skillErrors & " err · audit " & $auditCrit & "C/" & $auditHigh & "H)",
     "  Rules        " & $rules.len,
     "",
     "Coding Tools (" & $tools.len & " installed):",

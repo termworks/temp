@@ -2,8 +2,10 @@
 
 import std/[algorithm, json, os, osproc, sets, strutils, tables, unicode, uri]
 
+import ../core/config
 import ../core/fs
 import ../core/paths
+import ./audit
 import ./tools
 
 type
@@ -75,8 +77,17 @@ type
     found*: bool
     url*: string
     gitRef*: string
+    commit*: string
+    installedAt*: string
     subpath*: string
     files*: seq[string]
+    hashes*: Table[string, string]
+
+  StoreSkillEntry* = object
+    name*: string
+    category*: string
+    relDir*: string
+    fullDir*: string
 
   DiscoveredSkill* = object
     name*: string
@@ -93,6 +104,8 @@ type
 
   SkillInfo* = object
     name*: string
+    category*: string
+    relDir*: string
     dir*: string
     spec*: SkillSpec
     description*: string
@@ -104,6 +117,9 @@ type
     origin*: SkillOrigin
     errorCount*: int
     warningCount*: int
+    auditCritical*: int
+    auditHigh*: int
+    auditTotal*: int
 
   SkillInstallError* = object of CatchableError
 
@@ -136,7 +152,8 @@ Describe what this skill does and the exact steps an agent follows when activate
 """
   SkipDirs = [".git", "node_modules", ".venv", "__pycache__", "target",
       "dist", "build"]
-  InternalMetaFiles = [".temp-origin.json", ".desk-origin.json"]
+  InternalMetaFiles = [".temp-origin.json", ".desk-origin.json",
+      ".temp-managed.json"]
   ScriptExts = [".sh", ".bash", ".zsh", ".py", ".rb", ".pl", ".js", ".ts",
       ".mjs", ".lua", ".nim"]
 
@@ -680,6 +697,7 @@ proc fixSkill*(dir: string; dryRun = false): SkillFixReport =
   result.after = if dryRun: result.before else: validateSkill(normDir)
 
 proc readSkillOrigin*(skillDir: string): SkillOrigin =
+  result.hashes = initTable[string, string]()
   let newOrigin = skillDir / ".temp-origin.json"
   let legacyOrigin = skillDir / ".desk-origin.json"
   let originPath = if fileExists(newOrigin): newOrigin else: legacyOrigin
@@ -690,12 +708,99 @@ proc readSkillOrigin*(skillDir: string): SkillOrigin =
     result.found = true
     result.url = node{"url"}.getStr()
     result.gitRef = node{"ref"}.getStr()
+    result.commit = node{"commit"}.getStr()
+    result.installedAt = node{"installed_at"}.getStr()
     result.subpath = node{"subpath"}.getStr()
     if node{"files"}.kind == JArray:
       for f in node["files"]:
         result.files.add(f.getStr())
+    if node{"hashes"}.kind == JObject:
+      for k, v in node["hashes"]:
+        result.hashes[k] = v.getStr()
   except CatchableError:
     discard
+
+proc loadSkillIgnore*(dir: string): seq[string] =
+  for fname in [".skillignore", ".skillignore.local"]:
+    let p = dir / fname
+    if not fileExists(p):
+      continue
+    try:
+      for raw in readFile(p).splitLines():
+        let line = raw.strip()
+        if line.len == 0 or line.startsWith("#"):
+          continue
+        result.add(line)
+    except CatchableError:
+      discard
+
+proc isSkillIgnored*(relPath, name: string; patterns: seq[string]): bool =
+  for pat in patterns:
+    if globMatch(pat, relPath) or globMatch(pat, name):
+      return true
+  false
+
+proc findStoreSkills*(baseDir: string): seq[StoreSkillEntry] =
+  if not dirExists(baseDir):
+    return
+  let ignored = loadSkillIgnore(baseDir)
+  var topDirs: seq[string]
+  for kind, path in walkDir(baseDir):
+    let name = extractFilename(path)
+    if kind == pcDir and not name.startsWith("."):
+      topDirs.add(name)
+  topDirs.sort()
+
+  var rawEntries: seq[StoreSkillEntry]
+  for top in topDirs:
+    let topPath = baseDir / top
+    if isSkillIgnored(top, top, ignored):
+      continue
+    if fileExists(topPath / "SKILL.md"):
+      rawEntries.add(StoreSkillEntry(name: top, category: "", relDir: top,
+          fullDir: topPath))
+      continue
+    var subDirs: seq[string]
+    for kind, path in walkDir(topPath):
+      let sub = extractFilename(path)
+      if kind == pcDir and not sub.startsWith(".") and fileExists(path / "SKILL.md"):
+        subDirs.add(sub)
+    subDirs.sort()
+    if subDirs.len > 0:
+      for sub in subDirs:
+        let rel = top & "/" & sub
+        if isSkillIgnored(rel, sub, ignored):
+          continue
+        rawEntries.add(StoreSkillEntry(name: sub, category: top, relDir: rel,
+            fullDir: topPath / sub))
+    else:
+      rawEntries.add(StoreSkillEntry(name: top, category: "", relDir: top,
+          fullDir: topPath))
+
+  var nameCounts = initCountTable[string]()
+  for e in rawEntries:
+    nameCounts.inc(e.name)
+  for e in rawEntries:
+    var entry = e
+    if nameCounts[e.name] > 1 and e.category.len > 0:
+      entry.name = sanitizeSkillName(e.category & "--" & e.name)
+    result.add(entry)
+
+proc resolveStoreSkillDir*(nameOrRel, skillsBase: string): string =
+  let direct = skillsBase / nameOrRel
+  if dirExists(direct) and fileExists(direct / "SKILL.md"):
+    return direct
+  for e in findStoreSkills(skillsBase):
+    if e.name == nameOrRel or e.relDir == nameOrRel:
+      return e.fullDir
+  direct
+
+proc skillContext*(projectMode: bool; root = ""): tuple[skillsBase: string;
+    targets: seq[SkillTargetSpec]; label: string] =
+  if projectMode:
+    let pr = findProjectRoot()
+    return (projectSkillsDir(pr), projectSkillTargetSpecs(pr), "project:" & pr)
+  (skillsDir(root), skillTargetSpecs(), dataRoot())
 
 # --- Prompt catalog export (agentskills.io <available_skills>) ----------------
 
@@ -762,12 +867,14 @@ proc renderSkillTemplate*(name, description: string; license = "";
 
 proc scaffoldSkill*(rawName, description: string; license = "";
     compatibility = ""; allowedTools = ""; author = ""; version = "";
-    full = false; root = ""): tuple[name, skillMd: string] =
+    full = false; root = ""; skillsBaseOverride = ""): tuple[name,
+        skillMd: string] =
   let name = sanitizeSkillName(rawName)
   let check = validSkillName(name)
   if not check.ok:
     raise newException(ValueError, check.reason)
-  let dir = skillsDir(root) / name
+  let base = if skillsBaseOverride.len > 0: skillsBaseOverride else: skillsDir(root)
+  let dir = base / name
   let dst = dir / "SKILL.md"
   if fileExists(dst):
     raise newException(ValueError, "Skill '" & name & "' already exists")
@@ -786,10 +893,11 @@ proc scaffoldSkill*(rawName, description: string; license = "";
   (name, dst)
 
 proc createSkillFile*(skillName, relPath: string; content = "";
-    root = ""): string =
+    root = ""; skillsBaseOverride = ""): string =
   if not validName(skillName):
     raise newException(ValueError, "Invalid skill name: " & skillName)
-  let dir = skillsDir(root) / skillName
+  let base = if skillsBaseOverride.len > 0: skillsBaseOverride else: skillsDir(root)
+  let dir = resolveStoreSkillDir(skillName, base)
   if not dirExists(dir):
     raise newException(ValueError, "Skill '" & skillName & "' not found")
   let clean = cleanRelPath(relPath)
@@ -811,28 +919,42 @@ proc createSkillFile*(skillName, relPath: string; content = "";
         discard
   dst
 
-proc listSkills*(root = ""): seq[SkillInfo] =
-  let base = skillsDir(root)
+proc targetHasSkill*(spec: SkillTargetSpec; skillName, skillDir: string): bool =
+  let dst = spec.path / skillName
+  if spec.mode == ssmCopy:
+    let marker = dst / ".temp-managed.json"
+    if fileExists(marker):
+      try:
+        let node = parseFile(marker)
+        return node{"source"}.getStr() == skillDir
+      except CatchableError:
+        return false
+    return false
+  symlinkExists(dst) and expandSymlink(dst) == skillDir
+
+proc listSkills*(root = ""; skillsBaseOverride = "";
+    targetsOverride: seq[SkillTargetSpec] = @[]): seq[SkillInfo] =
+  let base = if skillsBaseOverride.len > 0: skillsBaseOverride else: skillsDir(root)
   if not dirExists(base):
     return
-  let targets = skillTargets()
-  var names: seq[string]
-  for kind, path in walkDir(base):
-    if kind == pcDir and not extractFilename(path).startsWith("."):
-      names.add(extractFilename(path))
-  names.sort()
-  for name in names:
-    let dir = base / name
+  let targets = if targetsOverride.len >
+      0: targetsOverride else: skillTargetSpecs()
+  let auditCfg = appConfig().skillAudit
+  for entry in findStoreSkills(base):
+    let dir = entry.fullDir
     let val = validateSkill(dir)
     let res = classifySkillResources(dir)
     let files = collectFiles(dir)
+    let aud = auditSkill(dir, auditCfg)
     var linked: seq[string]
-    for target in targets:
-      let linkPath = target / name
-      if symlinkExists(linkPath) and expandSymlink(linkPath) == dir:
-        linked.add(extractFilename(parentDir(target)).strip(chars = {'.'}))
+    for spec in targets:
+      if targetHasSkill(spec, entry.name, dir):
+        let label = extractFilename(parentDir(spec.path)).strip(chars = {'.'})
+        linked.add(if spec.mode == ssmCopy: label & "(c)" else: label)
     result.add(SkillInfo(
-      name: name,
+      name: entry.name,
+      category: entry.category,
+      relDir: entry.relDir,
       dir: dir,
       spec: val.spec,
       description: val.spec.description,
@@ -844,47 +966,166 @@ proc listSkills*(root = ""): seq[SkillInfo] =
       origin: readSkillOrigin(dir),
       errorCount: val.errors.len,
       warningCount: val.warnings.len,
+      auditCritical: aud.criticalCount,
+      auditHigh: aud.highCount,
+      auditTotal: aud.findings.len,
     ))
 
-proc deleteSkill*(name: string; root = ""): bool =
+proc deleteSkill*(name: string; root = ""; skillsBaseOverride = ""): bool =
   if not validName(name):
     return false
-  let dir = skillsDir(root) / name
+  let base = if skillsBaseOverride.len > 0: skillsBaseOverride else: skillsDir(root)
+  let dir = resolveStoreSkillDir(name, base)
   if not dirExists(dir):
     return false
   removeDir(dir)
   true
 
-proc linkSkills*(root = ""): tuple[linked, removed: int; skipped: seq[string]] =
-  let base = skillsDir(root)
-  createDir(base)
-  var active: seq[string]
-  for kind, path in walkDir(base):
-    if kind == pcDir and not extractFilename(path).startsWith("."):
-      active.add(extractFilename(path))
-  active.sort()
+proc targetAcceptsSkill*(spec: SkillTargetSpec; name, relDir: string): bool =
+  if spec.includePats.len > 0:
+    var matched = false
+    for pat in spec.includePats:
+      if globMatch(pat, name) or globMatch(pat, relDir):
+        matched = true
+        break
+    if not matched:
+      return false
+  for pat in spec.excludePats:
+    if globMatch(pat, name) or globMatch(pat, relDir):
+      return false
+  true
 
-  for target in skillTargets():
-    createDir(target)
-    for kind, path in walkDir(target):
-      if kind in {pcLinkToDir, pcLinkToFile}:
-        let dest = expandSymlink(path)
+proc copyManagedSkill(srcDir, dstDir: string): bool =
+  let files = collectFiles(srcDir)
+  var newHashes = newJObject()
+  var desiredRels = initHashSet[string]()
+  for f in files:
+    desiredRels.incl(f.relPath)
+    let raw = readFile(f.fullPath)
+    newHashes[f.relPath] = %sha1Hex(raw)
+
+  let markerPath = dstDir / ".temp-managed.json"
+  var oldHashes = newJObject()
+  var sameSource = false
+  if fileExists(markerPath):
+    try:
+      let oldNode = parseFile(markerPath)
+      sameSource = oldNode{"source"}.getStr() == srcDir
+      if oldNode{"hashes"}.kind == JObject:
+        oldHashes = oldNode["hashes"]
+    except CatchableError:
+      discard
+
+  var changed = not sameSource or not dirExists(dstDir)
+  createDir(dstDir)
+  for f in files:
+    let dstFile = dstDir / f.relPath
+    let wantHash = newHashes[f.relPath].getStr()
+    let prevHash = if oldHashes.hasKey(f.relPath): oldHashes[f.relPath].getStr() else: ""
+    if not fileExists(dstFile) or prevHash != wantHash:
+      createDir(parentDir(dstFile))
+      copyFileWithPermissions(f.fullPath, dstFile)
+      changed = true
+
+  for existing in collectFiles(dstDir):
+    if existing.relPath notin desiredRels:
+      removeFile(existing.fullPath)
+      changed = true
+
+  if changed:
+    let marker = %*{"source": srcDir, "hashes": newHashes}
+    atomicWriteFile(markerPath, marker.pretty() & "\n")
+  changed
+
+proc linkSkills*(root = ""; dryRun = false; skillsBaseOverride = "";
+    targetsOverride: seq[SkillTargetSpec] = @[]): tuple[linked, copied,
+    removed: int; skipped, actions: seq[string]] =
+  let base = (if skillsBaseOverride.len > 0: skillsBaseOverride else: skillsDir(
+      root)).normalizedPath()
+  if not dryRun:
+    createDir(base)
+  let entries = findStoreSkills(base)
+  let targets = if targetsOverride.len >
+      0: targetsOverride else: skillTargetSpecs()
+
+  for spec in targets:
+    let target = spec.path.normalizedPath()
+    if target == base:
+      continue
+    var accepted = initTable[string, StoreSkillEntry]()
+    for e in entries:
+      if targetAcceptsSkill(spec, e.name, e.relDir):
+        accepted[e.name] = e
+
+    if not dryRun:
+      createDir(target)
+
+    if dirExists(target):
+      for kind, path in walkDir(target):
         let name = extractFilename(path)
-        if dest.startsWith(base & $DirSep) and name notin active:
-          removeFile(path)
-          inc result.removed
-    for name in active:
-      let src = base / name
+        if kind in {pcLinkToDir, pcLinkToFile}:
+          let dest = expandSymlink(path).normalizedPath()
+          if dest.startsWith(base & $DirSep) and (name notin accepted or
+              spec.mode == ssmCopy):
+            result.actions.add("rm link " & path)
+            if not dryRun:
+              removeFile(path)
+            inc result.removed
+        elif kind == pcDir:
+          let marker = path / ".temp-managed.json"
+          if fileExists(marker):
+            let src = try: parseFile(marker){"source"}.getStr().normalizedPath()
+              except CatchableError: ""
+            if src.startsWith(base & $DirSep) and (name notin accepted or
+                spec.mode == ssmSymlink):
+              result.actions.add("rm copy " & path)
+              if not dryRun:
+                removeDir(path)
+              inc result.removed
+
+    for name, entry in accepted:
+      let src = entry.fullDir
       let dst = target / name
-      if symlinkExists(dst):
-        if expandSymlink(dst) == src:
-          continue
-        removeFile(dst)
-      elif dirExists(dst) or fileExists(dst):
-        result.skipped.add(dst)
-        continue
-      createSymlink(src, dst)
-      inc result.linked
+      if spec.mode == ssmSymlink:
+        if symlinkExists(dst):
+          if expandSymlink(dst).normalizedPath() == src.normalizedPath():
+            continue
+          result.actions.add("relink " & dst & " -> " & src)
+          if not dryRun:
+            removeFile(dst)
+            createSymlink(src, dst)
+          inc result.linked
+        elif dirExists(dst) or fileExists(dst):
+          result.skipped.add(dst)
+        else:
+          result.actions.add("link " & dst & " -> " & src)
+          if not dryRun:
+            createSymlink(src, dst)
+          inc result.linked
+      else:
+        if symlinkExists(dst):
+          result.actions.add("copy " & dst & " (replace symlink)")
+          if not dryRun:
+            removeFile(dst)
+            discard copyManagedSkill(src, dst)
+          inc result.copied
+        elif dirExists(dst):
+          if not fileExists(dst / ".temp-managed.json"):
+            result.skipped.add(dst)
+            continue
+          if dryRun:
+            result.actions.add("sync copy " & dst)
+            inc result.copied
+          elif copyManagedSkill(src, dst):
+            result.actions.add("update copy " & dst)
+            inc result.copied
+        elif fileExists(dst):
+          result.skipped.add(dst)
+        else:
+          result.actions.add("copy " & dst)
+          if not dryRun:
+            discard copyManagedSkill(src, dst)
+          inc result.copied
 
 proc seedSkills*(force = false; root = ""): tuple[added, updated,
     skipped: int] =
@@ -1058,11 +1299,17 @@ proc findSkillDirsUnder(root: string): seq[string] =
   if dirExists(root):
     walk(root, result)
 
-proc discoverSkills*(repoRoot, repoName: string; subpath = ""): seq[
+proc discoverSkills*(repoRoot, repoName: string; subpath = "";
+    includePats: seq[string] = @[]; excludePats: seq[string] = @[]): seq[
     DiscoveredSkill] =
   let base = if subpath.len > 0: repoRoot / cleanRelPath(subpath) else: repoRoot
   if not dirExists(base):
     raise newException(SkillInstallError, "subpath does not exist: " & subpath)
+  var ignorePats = loadSkillIgnore(repoRoot)
+  if base != repoRoot:
+    ignorePats.add(loadSkillIgnore(base))
+  ignorePats.add(excludePats)
+
   var dirs: seq[string]
   if dirExists(base / "skills"):
     dirs = findSkillDirsUnder(base / "skills")
@@ -1089,6 +1336,16 @@ proc discoverSkills*(repoRoot, repoName: string; subpath = ""): seq[
       if relDir.len > 0: sanitizeSkillName(extractFilename(d))
       elif spec.name.len > 0: sanitizeSkillName(spec.name)
       else: sanitizeSkillName(fallbackName)
+    if isSkillIgnored(relDir, baseName, ignorePats):
+      continue
+    if includePats.len > 0:
+      var matched = false
+      for pat in includePats:
+        if globMatch(pat, baseName) or globMatch(pat, relDir):
+          matched = true
+          break
+      if not matched:
+        continue
     var candidate = baseName
     var suffix = 2
     while candidate in used:
@@ -1098,11 +1355,29 @@ proc discoverSkills*(repoRoot, repoName: string; subpath = ""): seq[
     result.add(DiscoveredSkill(name: candidate, relDir: relDir, fullDir: d,
         description: spec.description, files: collectFiles(d)))
 
+proc gitHeadCommit*(repoDir: string): string =
+  let (outText, code) = runGit(repoDir, ["rev-parse", "HEAD"])
+  if code == 0: outText.strip() else: ""
+
 proc writeSkillFromSelection*(sk: SelectedSkill; source: SkillSource;
-    repoDir: string; root = "") =
-  let dst = skillsDir(root) / sk.name
+    repoDir: string; root = ""; skillsBaseOverride = ""; skipAudit = false) =
+  let auditCfg = appConfig().skillAudit
+  if not skipAudit:
+    let rep = auditSkill(sk.baseDir, auditCfg)
+    if auditBlocked(rep, auditCfg.blockLevel):
+      var details: seq[string]
+      for f in rep.findings:
+        if severityRank(f.severity) >= parseBlockThreshold(auditCfg.blockLevel):
+          details.add("[" & $f.severity & ":" & f.ruleId & "] " & f.relPath &
+              ":" & $f.line & " " & f.message)
+      raise newException(SkillInstallError,
+          "Security audit blocked '" & sk.name & "' (" & details.join("; ") &
+          "). Pass --skip-audit to override.")
+  let base = if skillsBaseOverride.len > 0: skillsBaseOverride else: skillsDir(root)
+  let dst = base / sk.name
   if dirExists(dst): removeDir(dst)
   createDir(dst)
+  var hashes = newJObject()
   for rel in sk.relFiles:
     let clean = cleanRelPath(rel)
     let srcFile = sk.baseDir / clean
@@ -1110,27 +1385,34 @@ proc writeSkillFromSelection*(sk: SelectedSkill; source: SkillSource;
       let dstFile = dst / clean
       createDir(parentDir(dstFile))
       copyFileWithPermissions(srcFile, dstFile)
+      hashes[clean] = %sha1Hex(readFile(dstFile))
   if source.kind == sskGit:
     let relSub = relativePath(sk.baseDir, repoDir, '/')
+    let commit = gitHeadCommit(repoDir)
     let origin = %*{
       "url": source.url,
       "ref": source.gitRef,
+      "commit": commit,
+      "installed_at": nowStamp(),
       "subpath": (if relSub == ".": "" else: relSub),
       "files": sk.relFiles,
+      "hashes": hashes,
     }
     atomicWriteFile(dst / ".temp-origin.json", origin.pretty() & "\n")
 
-proc updateInstalledSkills*(names: seq[string] = @[]; root = ""): tuple[
+proc updateInstalledSkills*(names: seq[string] = @[]; root = "";
+    skillsBaseOverride = ""; skipAudit = false): tuple[
     updated, skipped: int; details: seq[string]] =
-  let base = skillsDir(root)
+  let base = if skillsBaseOverride.len > 0: skillsBaseOverride else: skillsDir(root)
   let targets =
     if names.len > 0: names
     else:
       var all: seq[string]
-      for s in listSkills(root): all.add(s.name)
+      for s in listSkills(root, skillsBaseOverride = base): all.add(s.name)
       all
   for name in targets:
-    let origin = readSkillOrigin(base / name)
+    let dir = resolveStoreSkillDir(name, base)
+    let origin = readSkillOrigin(dir)
     if not origin.found or origin.url.len == 0:
       inc result.skipped
       continue
@@ -1156,33 +1438,39 @@ proc updateInstalledSkills*(names: seq[string] = @[]; root = ""): tuple[
       for f in collectFiles(srcBase):
         relFiles.add(f.relPath)
     writeSkillFromSelection(SelectedSkill(name: name, baseDir: srcBase,
-        relFiles: relFiles), src, tmp, root)
+        relFiles: relFiles), src, tmp, root, skillsBaseOverride = base,
+        skipAudit = skipAudit)
     inc result.updated
     result.details.add(name)
 
-proc exportSkillArchive*(skillName, outPath: string; root = ""): tuple[
+proc exportSkillArchive*(skillName, outPath: string; root = "";
+    skillsBaseOverride = ""): tuple[
     archivePath: string; fileCount: int; validation: SkillValidation] =
   if not validName(skillName):
     raise newException(ValueError, "Invalid skill name: " & skillName)
-  let base = skillsDir(root)
-  let dir = base / skillName
+  let base = if skillsBaseOverride.len > 0: skillsBaseOverride else: skillsDir(root)
+  let dir = resolveStoreSkillDir(skillName, base)
   if not dirExists(dir):
     raise newException(ValueError, "Skill '" & skillName & "' not found")
   let dest =
     if outPath.strip().len > 0: absolutePath(expandTilde(outPath.strip()))
     else: getCurrentDir() / (skillName & ".skill")
   createDir(parentDir(dest))
-  let cmd = "tar -czf " & quoteShell(dest) & " -C " & quoteShell(base) &
-      " --exclude=.temp-origin.json --exclude=.desk-origin.json -- " &
-      quoteShell(skillName)
-  let (outText, code) = execCmdEx(cmd)
+  let parentOfSkill = parentDir(dir)
+  let folderName = extractFilename(dir)
+  let tarArgs = @[
+    "tar", "-czf", dest, "-C", parentOfSkill,
+    "--exclude=.temp-origin.json", "--exclude=.desk-origin.json",
+    "--", folderName,
+  ]
+  let (outText, code) = execCmdEx(quoteShellCommand(tarArgs))
   if code != 0:
     raise newException(IOError, "tar export failed: " & outText.strip())
   (dest, collectFiles(dir).len, validateSkill(dir))
 
 proc importSkillArchive*(archivePath: string; nameOverride = ""; force = false;
-    root = ""): seq[tuple[name: string; fileCount: int;
-    validation: SkillValidation]] =
+    root = ""; skillsBaseOverride = ""; skipAudit = false): seq[tuple[
+    name: string; fileCount: int; validation: SkillValidation]] =
   let src = absolutePath(expandTilde(archivePath.strip()))
   if not fileExists(src):
     raise newException(ValueError, "Archive not found: " & archivePath)
@@ -1203,7 +1491,8 @@ proc importSkillArchive*(archivePath: string; nameOverride = ""; force = false;
     if discovered.len != 1:
       raise newException(ValueError, "--name requires an archive containing a single skill")
     discovered[0].name = sanitizeSkillName(nameOverride)
-  let dstBase = skillsDir(root)
+  let dstBase = if skillsBaseOverride.len >
+      0: skillsBaseOverride else: skillsDir(root)
   let pathSrc = SkillSource(kind: sskPath, path: tmpDir, repoName: fallback)
   for sk in discovered:
     if dirExists(dstBase / sk.name) and not force:
@@ -1212,5 +1501,6 @@ proc importSkillArchive*(archivePath: string; nameOverride = ""; force = false;
     var rels: seq[string]
     for f in sk.files: rels.add(f.relPath)
     writeSkillFromSelection(SelectedSkill(name: sk.name, baseDir: sk.fullDir,
-        relFiles: rels), pathSrc, tmpDir, root)
+        relFiles: rels), pathSrc, tmpDir, root, skillsBaseOverride = dstBase,
+        skipAudit = skipAudit)
     result.add((sk.name, rels.len, validateSkill(dstBase / sk.name)))

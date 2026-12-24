@@ -30,6 +30,8 @@ proc showHelp*() =
   echo commandLine("init", "", "initialize the temp store (optional --seed)")
   echo commandLine("config", "cfg", "inspect, validate, scaffold, or edit ~/.config/temp/init.lua")
   echo commandLine("doctor", "", "check dependencies, store health, and coding tools")
+  echo commandLine("backup", "", "snapshot the unified temp store to a .tar.gz archive")
+  echo commandLine("restore", "", "restore the temp store from a backup archive")
   echo commandLine("completions", "", "generate bash, zsh, or fish shell completions")
   echo ""
   echo mute("  temp <cmd> -h  or  temp help <cmd>  ·  --no-config  ·  -V, --version")
@@ -46,7 +48,7 @@ proc commandReferenceMarkdown*(): string =
 ### `temp agent` (`a`)
 - `temp agent list|show|new|edit|rm|seed` — canonical `AGENT.md` profiles
 - `temp agent apply [--notes]` — render profiles, link skills, and place rules locally
-- `temp skill` (`sk`) — `list|show|validate|fix|prompt|props|export|import|new|edit|add-file|rm|install|update|link|seed`
+- `temp skill` (`sk`) — `list|show|validate|audit|fix|diff|collect|check|prompt|props|hub|export|import|new|edit|add-file|rm|install|update|link|seed`
 - `temp rule` (`r`) — `show|edit|set|apply|list|rm`
 
 ## System
@@ -56,6 +58,7 @@ proc commandReferenceMarkdown*(): string =
 - `temp init [--seed]` — initialize store layout
 - `temp config [show|path|check|init|edit]` — manage `~/.config/temp/init.lua`
 - `temp doctor` — system diagnostics
+- `temp backup [OUTFILE|--list]` & `temp restore ARCHIVE [--force]` — store snapshots
 - `temp completions <bash|zsh|fish>` — shell completions
 """
 
@@ -75,7 +78,7 @@ proc handleCompletions*(argsIn: seq[string]) =
     echo "Usage: temp completions <bash|zsh|fish>"
     return
   rejectUnknownOptions(args)
-  let top = "template new agent skill rule search tui sync init config doctor completions help"
+  let top = "template new agent skill rule search tui sync init config doctor backup restore completions help"
   case args[0].toLowerAscii()
   of "bash":
     echo """_temp_complete() {
@@ -88,7 +91,7 @@ proc handleCompletions*(argsIn: seq[string]) =
   case "$prev" in
     template|t|tpl) COMPREPLY=( $(compgen -W "list show new edit rm apply install seed" -- "$cur") ) ;;
     agent|a) COMPREPLY=( $(compgen -W "list show new edit rm apply seed skill rule" -- "$cur") ) ;;
-    skill|sk) COMPREPLY=( $(compgen -W "list show validate fix prompt props export import new edit add-file rm install update link seed" -- "$cur") ) ;;
+    skill|sk) COMPREPLY=( $(compgen -W "list show validate audit fix diff collect check prompt props hub export import new edit add-file rm install update link seed" -- "$cur") ) ;;
     rule|r) COMPREPLY=( $(compgen -W "show edit set apply list rm" -- "$cur") ) ;;
     config|cfg) COMPREPLY=( $(compgen -W "show path check init edit" -- "$cur") ) ;;
   esac
@@ -110,6 +113,8 @@ _temp() {
     'init:initialize store'
     'config:manage init.lua'
     'doctor:system diagnostics'
+    'backup:snapshot the temp store'
+    'restore:restore a store backup'
     'completions:shell completions'
   )
   _describe 'command' cmds
@@ -122,6 +127,6 @@ complete -c temp -n "__fish_use_subcommand" -a "new" -d "Scaffold a directory fr
 complete -c temp -n "__fish_use_subcommand" -a "agent" -d "Agent profiles, skills, rules"
 complete -c temp -n "__fish_use_subcommand" -a "skill" -d "Reusable coding-agent skills"
 complete -c temp -n "__fish_use_subcommand" -a "rule" -d "Global and named AGENTS.md rules"
-complete -c temp -n "__fish_use_subcommand" -a "search tui sync init config doctor completions" """
+complete -c temp -n "__fish_use_subcommand" -a "search tui sync init config doctor backup restore completions" """
   else:
     die("Unsupported shell: " & args[0] & " (use bash, zsh, or fish)", 2)

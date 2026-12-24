@@ -17,11 +17,12 @@ Run `temp <command> -h` for any subcommand.
 | **`template`** | `t`, `tpl` | Lua-driven project scaffolding templates (`list`, `show`, `new`, `edit`, `rm`, `apply`, `install`, `seed`) |
 | **`new`** | — | shortcut for `temp template apply TEMPLATE TARGET [options]` |
 | **`agent`** | `a` | canonical `AGENT.md` profiles (`list`, `show`, `new`, `edit`, `rm`, `apply`, `seed`) across Claude Code, OpenCode, Gemini CLI / Antigravity, Codex, Muse, and Magi |
-| **`skill`** | `sk` | [Agent Skills](https://agentskills.io/specification) workbench (`list`, `show`, `validate`, `fix`, `prompt`, `props`, `export`, `import`, `new`, `add-file`, `edit`, `rm`, `install`, `update`, `link`, `seed`) |
+| **`skill`** | `sk` | [Agent Skills](https://agentskills.io/specification) workbench (`list`, `show`, `validate`, `audit`, `fix`, `diff`, `collect`, `check`, `prompt`, `props`, `hub`, `export`, `import`, `new`, `add-file`, `edit`, `rm`, `install`, `update`, `link`, `seed`, `--project`) |
 | **`rule`** | `r` | global and named `AGENTS.md` standing rules (`show`, `edit`, `set`, `apply`, `list`, `rm`) |
 
 **System ops**: `temp tui`, `temp search` (`find`), `temp sync` (peer-to-peer sync via `knot` QUIC
-pipes), `temp init`, `temp config` (`cfg`), `temp doctor`, `temp completions`.
+pipes), `temp backup`, `temp restore`, `temp init`, `temp config` (`cfg`), `temp doctor`,
+`temp completions`.
 
 ## Quick start
 

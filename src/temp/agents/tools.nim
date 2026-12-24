@@ -70,21 +70,52 @@ proc installedTools*(): seq[string] =
     if toolInstalled(key):
       result.add(key)
 
-proc skillTargets*(): seq[string] =
+proc skillTargetSpecs*(): seq[SkillTargetSpec] =
   let envTargets = getEnv("TEMP_SKILL_TARGETS").strip()
   if envTargets.len > 0:
     for item in envTargets.split(':'):
       let clean = item.strip()
       if clean.len > 0:
-        result.add(expandTilde(clean))
+        result.add(SkillTargetSpec(path: expandTilde(clean), mode: ssmSymlink))
     return
-  let fromLua = appConfig().skillTargets
+  let fromLua = appConfig().skillTargetSpecs
   if fromLua.len > 0:
     return fromLua
   let home = getHomeDir()
   @[
-    home / ".claude" / "skills",
-    home / ".codex" / "skills",
-    home / ".agents" / "skills",
-    home / ".config" / "magi" / "skills",
+    SkillTargetSpec(path: home / ".claude" / "skills", mode: ssmSymlink),
+    SkillTargetSpec(path: home / ".codex" / "skills", mode: ssmSymlink),
+    SkillTargetSpec(path: home / ".agents" / "skills", mode: ssmSymlink),
+    SkillTargetSpec(path: home / ".config" / "magi" / "skills",
+        mode: ssmSymlink),
+  ]
+
+proc skillTargets*(): seq[string] =
+  for spec in skillTargetSpecs():
+    result.add(spec.path)
+
+proc findProjectRoot*(startDir = ""): string =
+  var cur = if startDir.len > 0: absolutePath(startDir) else: getCurrentDir()
+  cur = cur.normalizedPath()
+  while cur.len > 0:
+    if dirExists(cur / ".git") or fileExists(cur / ".git"):
+      return cur
+    let parent = parentDir(cur)
+    if parent == cur:
+      break
+    cur = parent
+  if startDir.len > 0: absolutePath(startDir).normalizedPath()
+  else: getCurrentDir().normalizedPath()
+
+proc projectSkillsDir*(projectRoot = ""): string =
+  let root = if projectRoot.len > 0: projectRoot else: findProjectRoot()
+  root / ".agents" / "skills"
+
+proc projectSkillTargetSpecs*(projectRoot = ""): seq[SkillTargetSpec] =
+  let root = if projectRoot.len > 0: projectRoot else: findProjectRoot()
+  @[
+    SkillTargetSpec(path: root / ".claude" / "skills", mode: ssmSymlink),
+    SkillTargetSpec(path: root / ".codex" / "skills", mode: ssmSymlink),
+    SkillTargetSpec(path: root / ".config" / "magi" / "skills",
+        mode: ssmSymlink),
   ]

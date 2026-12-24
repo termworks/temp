@@ -4,6 +4,7 @@ import std/[os, strutils]
 
 import ../agents/render as agentRender
 import ../agents/rules as agentRules
+import ../agents/skill_ops as agentSkillOps
 import ../agents/skills as agentSkills
 import ../agents/tools as agentTools
 import ../core/cliargs
@@ -221,6 +222,20 @@ Usage: temp doctor
           detail: "all " & $skills.len &
           " skills pass agentskills.io/specification"))
 
+    var auditCrit = 0
+    var auditHigh = 0
+    for s in skills:
+      auditCrit += s.auditCritical
+      auditHigh += s.auditHigh
+    if auditCrit > 0 or auditHigh > 0:
+      let det = $auditCrit & " critical · " & $auditHigh & " high finding(s)"
+      checks.add(Check(name: "skill audit", verdict: vWarn, detail: det,
+          fix: "run `temp skill audit` to inspect security findings"))
+    else:
+      checks.add(Check(name: "skill audit", verdict: vOk,
+          detail: "no critical/high security findings across " & $skills.len &
+              " skills"))
+
   echo heading("temp doctor", "system diagnostics")
   echo ""
   var failed = 0
@@ -235,3 +250,55 @@ Usage: temp doctor
       echo "    " & mute("fix: " & c.fix)
   if failed > 0:
     quit(1)
+
+proc handleBackup*(argsIn: seq[string]) =
+  var args = argsIn
+  if popFlag(args, ["-h", "--help"]):
+    echo heading("temp backup", "snapshot the unified temp store to a .tar.gz archive") & """
+
+
+Usage: temp backup [OUTFILE]
+       temp backup --list
+"""
+    return
+  let showList = popFlag(args, ["-l", "--list"])
+  rejectUnknownOptions(args)
+  if showList:
+    let items = agentSkillOps.listBackups()
+    if items.len == 0:
+      notice("No backups found in " & agentSkillOps.backupsDir())
+      return
+    echo heading("temp backups", agentSkillOps.backupsDir())
+    for item in items:
+      echo "  " & accent("· ") & padRight(item.name, 36) & mute(
+          agentSkills.formatBytes(item.size))
+    return
+  let outFile = if args.len > 0: args[0] else: ""
+  try:
+    let res = agentSkillOps.backupStore(outFile)
+    success("Backup created: " & accent(res.archivePath) & " (" &
+        agentSkills.formatBytes(res.size) & " · " & res.entries.join(", ") & ")")
+  except CatchableError as err:
+    die(err.msg)
+
+proc handleRestore*(argsIn: seq[string]) =
+  var args = argsIn
+  if args.len == 0 or popFlag(args, ["-h", "--help"]):
+    echo heading("temp restore", "restore the unified temp store from a backup archive") & """
+
+
+Usage: temp restore ARCHIVE [--force] [--no-link]
+"""
+    return
+  let force = popFlag(args, ["-f", "--force"])
+  let noLink = popFlag(args, ["--no-link"])
+  rejectUnknownOptions(args)
+  requireArgs(args, 1, "temp restore ARCHIVE [--force] [--no-link]")
+  try:
+    let restored = agentSkillOps.restoreStore(args[0], force = force)
+    success("Restored from " & accent(args[0]) & ": " & restored.join(", "))
+    if not noLink:
+      let lnk = agentSkills.linkSkills()
+      notice("Skills synced: " & $(lnk.linked + lnk.copied) & " active")
+  except CatchableError as err:
+    die(err.msg)

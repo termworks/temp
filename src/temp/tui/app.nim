@@ -9,6 +9,7 @@ import boba/bubbles/textinput
 import ../agents/apply as agentApply
 import ../agents/render as agentRender
 import ../agents/rules as agentRules
+import ../agents/skill_ops as agentSkillOps
 import ../agents/skills as agentSkills
 import ../core/cliargs
 import ../core/config
@@ -43,7 +44,7 @@ Editing, Skills & Sync:
   a                 Create new item in current tab (opens in $EDITOR)
   d                 Delete selected item (Yes/No confirmation)
   i / u             Install template or skill (git/path) · update git skills
-  V / X / W         Validate skills · preview <available_skills> XML · auto-fix spec issues
+  V / X / W / D / O Validate & audit · XML prompt · auto-fix · target diff · collect
   p                 Apply agents, link skills, and write global rules locally
   A / B             Apply template to directory · Seed bundled assets
   S                 Sync menu via knot (`knot sync temp`)
@@ -1001,11 +1002,13 @@ method update(m: TempApp; msg: Msg): (Model, Cmd) =
       if m.pillar == pkSkills or (m.inDrill() and m.currentDrill().kind == dkSkill):
         var targetDir = ""
         if m.inDrill() and m.currentDrill().kind == dkSkill:
-          targetDir = skillsDir(m.data.dataDir) / m.currentDrill().id
+          targetDir = agentSkills.resolveStoreSkillDir(m.currentDrill().id,
+              skillsDir(m.data.dataDir))
         else:
           let sel = selectedItem(m)
           if sel.found and sel.item.kind == ikSkill:
-            targetDir = skillsDir(m.data.dataDir) / sel.item.id
+            targetDir = agentSkills.resolveStoreSkillDir(sel.item.id,
+                skillsDir(m.data.dataDir))
         if targetDir.len > 0:
           let rep = agentSkills.fixSkill(targetDir)
           m.reload()
@@ -1013,6 +1016,21 @@ method update(m: TempApp; msg: Msg): (Model, Cmd) =
             return (Model(m), m.flash(rep.dirName & ": no auto-fixes needed"))
           return (Model(m), m.flash("fixed " & rep.dirName & ": " &
               rep.changes.join(", ")))
+    elif key.matchString("D"):
+      if m.pillar == pkSkills:
+        m.openReader("Skill Target Diff", buildSkillDiffLines(m.data.dataDir))
+    elif key.matchString("O"):
+      if m.pillar == pkSkills:
+        var rep: CollectReport
+        {.cast(gcsafe).}:
+          rep = agentSkillOps.collectSkills(root = m.data.dataDir)
+        m.reload()
+        if rep.collected.len > 0:
+          return (Model(m), m.flash("collected " & $rep.collected.len & " skill(s)"))
+        if rep.blocked.len > 0:
+          return (Model(m), m.flash("audit blocked " & $rep.blocked.len &
+              " skill(s)", isErr = true))
+        return (Model(m), m.flash("no unmanaged skills found in targets"))
     elif key.matchString("S"):
       m.openSyncMenu()
     elif key.matchString("C"):

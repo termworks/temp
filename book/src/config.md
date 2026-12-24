@@ -113,10 +113,15 @@ temp.default_flavour = "nix"
 
 temp.skills.targets = {
   "~/.claude/skills",
-  "~/.codex/skills",
+  { path = "~/.codex/skills", mode = "copy", exclude = { "caveman" } },
   "~/.agents/skills",
-  "~/.config/magi/skills",
+  { path = "~/.config/magi/skills", include = { "spec", "review-spec", "drift" } },
 }
+temp.skills.audit = {
+  block = "critical", -- "critical" | "high" | "medium" | "none"
+  ignore_rules = {},
+}
+temp.skills.hubs = { "anthropics/skills" }
 temp.agents.tools = { "claude", "opencode", "gemini", "codex", "muse", "magi" }
 
 -- CLI & TUI colors (256-color index, #rrggbb, or ANSI color name)

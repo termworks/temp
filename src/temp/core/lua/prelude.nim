@@ -30,7 +30,10 @@ function temp.template(name, spec)
   end
 end
 
-temp.skills = {}
+temp.skills = {
+  audit = {},
+  hubs = {},
+}
 temp.agents = {}
 temp.ui = {
   colors = {},

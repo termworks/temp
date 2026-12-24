@@ -57,25 +57,48 @@ Each skill is a directory under `~/.local/share/temp/skills/<name>/` containing 
 ### Commands
 
 ```sh
-temp skill list [--raw|--json]                           # list skills, spec status, layout (S/R/A), and symlinks
-temp skill show NAME [--json]                            # inspect parsed frontmatter, budget, validation, and files
+temp skill list [--raw|--json]                           # list skills, spec & audit status, layout (S/R/A), targets
+temp skill show NAME [--json]                            # inspect frontmatter, budget, audit, origin, and files
 temp skill validate [NAME|PATH...] [--strict] [--json]   # validate against agentskills.io/specification
-temp skill fix [NAME|PATH...] [--dry-run]                # auto-fix frontmatter metadata, name, allowed-tools, and script +x
+temp skill audit [NAME|PATH...] [--block LEVEL] [--json] # security scan (prompt injection, exfil, stealth Unicode)
+temp skill fix [NAME|PATH...] [--dry-run]                # auto-fix frontmatter metadata, name, allowed-tools, script +x
+temp skill diff [--json]                                 # compare store skills against all target directories
+temp skill collect [--dry-run] [--force] [--target DIR]  # pull unmanaged target skills into store and replace with links
+temp skill check [NAME...] [--diff] [--offline] [--json] # detect local edits & upstream git drift without modifying
 temp skill prompt [NAME...] [--format xml|markdown|json] # emit <available_skills> catalog for system prompts
 temp skill props NAME|PATH                               # print parsed SKILL.md frontmatter as JSON
+temp skill hub [list|search QUERY] [--hub SRC]           # list or search configured skill hubs
 temp skill export NAME [FILE.skill]                      # package a skill into a portable .skill archive
 temp skill import ARCHIVE [--name N] [--force]           # import skill(s) from a .skill / .tar.gz archive
 temp skill new my-skill "Description" --license MIT --full
 temp skill add-file my-skill scripts/check.sh            # create script (+x), reference, or asset file
 temp skill edit my-skill [FILE]                          # edit SKILL.md or any bundled file in $EDITOR
-temp skill install https://github.com/owner/repo         # interactive tree picker on TTY + post-install spec check
-temp skill install https://github.com/owner/repo --all   # install all discovered skills
-temp skill install https://github.com/owner/repo --ref main --path skills/my-skill
+temp skill install https://github.com/owner/repo         # interactive picker + security audit + spec check
+temp skill install owner/repo --all --exclude "wip-*"    # batch install with glob filters
 temp skill update [NAME...]                              # refresh git-installed skills from upstream
-temp skill link                                          # re-symlink all skills into configured targets
+temp skill link [--dry-run]                              # sync skills (symlink or copy mode) into targets
 temp skill rm my-skill
 temp skill seed
 ```
+
+### Security audit, ignore filters, categories & project mode
+
+- **Security audit**: `temp skill install`, `import`, `update`, and `collect` automatically run the
+  built-in scanner (`unicode-stealth`, `prompt-override`, `pipe-to-shell`, `credential-exfil`,
+  `destructive-cmd`, `persistence-write`, `obfuscated-exec`, `symlink-escape`,
+  `hidden-html-directive`, `privilege-escalation`) and block `critical` findings by default (pass
+  `--skip-audit` to override, or configure `temp.skills.audit` in `init.lua`).
+- **`.skillignore`**: place glob patterns (`draft-*`, `experimental/**`) in `.skillignore` (or
+  `.skillignore.local`) at the store root or inside a remote repo to skip skills during discovery
+  and target syncing.
+- **Category folders**: skills can be grouped one level deep (`skills/writing/humanizer/SKILL.md`)
+  and are automatically flattened when linked/copied into tool targets.
+- **Per-target modes & filters**: entries in `temp.skills.targets` accept either a path string or a
+  table `{ path = "...", mode = "symlink"|"copy", include = {...}, exclude = {...} }`.
+- **Project-local skills (`-p` / `--project`)**: pass `--project` to any `temp skill` command to
+  manage repo-scoped skills under `<repo>/.agents/skills` and sync into repo-local tool dirs.
+- **Store backups**: `temp backup [OUTFILE]` / `temp backup --list` snapshots the entire store into
+  `.local/backups/`; `temp restore ARCHIVE [--force]` restores it safely.
 
 `temp skill validate` checks all required frontmatter fields, name/directory matching, character and
 length limits, unexpected frontmatter keys, progressive-disclosure budgets (`<= 500` lines,
