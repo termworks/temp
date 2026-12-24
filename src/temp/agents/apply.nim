@@ -131,7 +131,7 @@ proc applyAll*(verbose = false; root = ""): ApplyReport =
     agentsWritten: ag.agentsWritten,
     agentsRemoved: ag.agentsRemoved,
     agentsSkipped: ag.agentsSkipped,
-    skillsLinked: lnk.linked,
+    skillsLinked: lnk.linked + lnk.copied,
     skillsRemoved: lnk.removed,
     skillsSkipped: lnk.skipped,
     rulesWritten: rl.rulesWritten,

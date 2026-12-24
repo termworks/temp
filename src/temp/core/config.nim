@@ -36,6 +36,20 @@ type
     message*: string
     pillar*: string
 
+  SkillSyncMode* = enum
+    ssmSymlink = "symlink"
+    ssmCopy = "copy"
+
+  SkillTargetSpec* = object
+    path*: string
+    mode*: SkillSyncMode
+    includePats*: seq[string]
+    excludePats*: seq[string]
+
+  SkillAuditConfig* = object
+    blockLevel*: string
+    ignoreRules*: seq[string]
+
   AppConfig* = object
     loaded*: bool
     configPath*: string
@@ -43,6 +57,9 @@ type
     editor*: string
     defaultFlavour*: string
     skillTargets*: seq[string]
+    skillTargetSpecs*: seq[SkillTargetSpec]
+    skillAudit*: SkillAuditConfig
+    skillHubs*: seq[string]
     agentTools*: seq[string]
     uiColors*: Table[string, string]
     tuiStartPillar*: string
@@ -92,6 +109,41 @@ proc readDecorTable(L: LuaState; tbl: cint; dst: var DecorConfig) =
   if emptyVal.len > 0: dst.empty = emptyVal
   if refreshVal >= 0: dst.refreshMs = refreshVal
 
+proc readSkillTargets(L: LuaState; skillsTbl: cint; cfg: var AppConfig) =
+  let at = lua_absindex(L, skillsTbl)
+  discard lua_getfield(L, at, "targets")
+  if lua_type(L, -1) == LuaTTable:
+    let tbl = lua_gettop(L)
+    let n = lua_rawlen(L, tbl).int
+    for i in 1 .. n:
+      discard lua_rawgeti(L, tbl, i.LuaInteger)
+      case lua_type(L, -1)
+      of LuaTString:
+        let raw = toStr(L, -1).strip()
+        if raw.len > 0:
+          let expanded = expandTilde(raw)
+          cfg.skillTargets.add(expanded)
+          cfg.skillTargetSpecs.add(SkillTargetSpec(path: expanded,
+              mode: ssmSymlink))
+      of LuaTTable:
+        let entry = lua_gettop(L)
+        let rawPath = fieldStr(L, entry, "path", "").strip()
+        if rawPath.len > 0:
+          let expanded = expandTilde(rawPath)
+          let modeStr = fieldStr(L, entry, "mode", "symlink").strip().toLowerAscii()
+          let mode = if modeStr == "copy": ssmCopy else: ssmSymlink
+          cfg.skillTargets.add(expanded)
+          cfg.skillTargetSpecs.add(SkillTargetSpec(
+            path: expanded,
+            mode: mode,
+            includePats: fieldStrSeq(L, entry, "include"),
+            excludePats: fieldStrSeq(L, entry, "exclude"),
+          ))
+      else:
+        discard
+      lua_pop(L, 1)
+  lua_pop(L, 1)
+
 proc readAppConfig(L: LuaState; cfg: var AppConfig) =
   discard lua_getglobal(L, "temp")
   if lua_type(L, -1) != LuaTTable:
@@ -107,8 +159,17 @@ proc readAppConfig(L: LuaState; cfg: var AppConfig) =
 
   discard lua_getfield(L, tempIdx, "skills")
   if lua_type(L, -1) == LuaTTable:
-    for item in fieldStrSeq(L, -1, "targets"):
-      cfg.skillTargets.add(expandTilde(item))
+    let skillsIdx = lua_gettop(L)
+    readSkillTargets(L, skillsIdx, cfg)
+    cfg.skillHubs = fieldStrSeq(L, skillsIdx, "hubs")
+    discard lua_getfield(L, skillsIdx, "audit")
+    if lua_type(L, -1) == LuaTTable:
+      let auditIdx = lua_gettop(L)
+      let blk = fieldStr(L, auditIdx, "block", "").strip().toLowerAscii()
+      if blk.len > 0:
+        cfg.skillAudit.blockLevel = blk
+      cfg.skillAudit.ignoreRules = fieldStrSeq(L, auditIdx, "ignore_rules")
+    lua_pop(L, 1)
   lua_pop(L, 1)
 
   discard lua_getfield(L, tempIdx, "agents")
@@ -154,6 +215,7 @@ proc initSharedVm() =
 
   cachedConfig = AppConfig(
     loaded: true,
+    skillAudit: SkillAuditConfig(blockLevel: "critical"),
     uiColors: initTable[string, string](),
     tuiColors: initTable[string, string](),
     tuiIcons: initTable[string, string](),

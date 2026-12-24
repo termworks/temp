@@ -345,8 +345,9 @@ proc renderShortHelp(m: TempApp; width: int; p: TuiPalette): string =
     of pkSkills:
       pairs.add(("i", "install"))
       pairs.add(("u", "update"))
-      pairs.add(("V", "validate"))
+      pairs.add(("V", "audit"))
       pairs.add(("W", "fix"))
+      pairs.add(("D", "diff"))
       pairs.add(("X", "xml"))
       pairs.add(("p", "link"))
     of pkRules:
@@ -388,7 +389,7 @@ proc renderFullHelp(m: TempApp; width: int; p: TuiPalette): seq[string] =
     helpPair("i           ", "install template / skill", p),
     helpPair("u           ", "update git skills", p),
     helpPair("p           ", "apply agents/skills/rules", p),
-    helpPair("V / X       ", "validate skills / XML prompt", p),
+    helpPair("V/W/X/D/O   ", "audit/fix/xml/diff/collect", p),
   ]
   let col3 = @[
     newStyle().foreground(p.primary).bold.render("Sync & System"),

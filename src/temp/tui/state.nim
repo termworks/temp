@@ -2,10 +2,13 @@
 
 import std/[os, strutils, tables]
 
+import ../agents/audit as agentAudit
 import ../agents/render as agentRender
 import ../agents/rules as agentRules
+import ../agents/skill_ops as agentSkillOps
 import ../agents/skills as agentSkills
 import ../agents/tools as agentTools
+import ../core/config
 import ../core/fs
 import ../core/paths
 import ../core/ui
@@ -247,17 +250,21 @@ proc buildSkillsPillar(root: string): PillarData =
       metaParts.add("unlinked")
 
     let specGlyph =
-      if s.errorCount > 0: "✗"
-      elif s.warningCount > 0: "!"
+      if s.auditCritical > 0 or s.errorCount > 0: "✗"
+      elif s.auditHigh > 0 or s.warningCount > 0: "!"
       else: "✓"
     var badge = specGlyph & " " & $s.linkedTools.len & "/" & $targetCount
-    if originUrl.len > 0:
+    if s.auditCritical > 0:
+      badge = "SEC ✗ · " & badge
+    elif originUrl.len > 0:
       badge = "git · " & badge
     let statusKind =
-      if s.errorCount > 0: "bad"
-      elif s.warningCount > 0 or not fullyLinked: "warn"
+      if s.auditCritical > 0 or s.errorCount > 0: "bad"
+      elif s.auditHigh > 0 or s.warningCount > 0 or not fullyLinked: "warn"
       else: "ok"
     var rightParts: seq[string]
+    if s.category.len > 0:
+      rightParts.add(s.category)
     if spec.metadata.hasKey("version"):
       rightParts.add("v" & spec.metadata["version"])
     if spec.license.len > 0:
@@ -384,30 +391,48 @@ proc makeSkillFileItem(skillName: string; f: SkillFile): TuiItem =
 proc buildSkillValidationLines*(skillName, root: string): seq[string] =
   var dirs: seq[string]
   if skillName.len > 0:
-    dirs.add(skillsDir(root) / skillName)
+    dirs.add(agentSkills.resolveStoreSkillDir(skillName, skillsDir(root)))
   else:
     for s in agentSkills.listSkills(root):
       dirs.add(s.dir)
   if dirs.len == 0:
     return @["No skills found in store."]
-  result.add("Agent Skills Specification (https://agentskills.io/specification)")
+  let auditCfg = appConfig().skillAudit
+  result.add("Agent Skills Specification & Security Audit (agentskills.io)")
   result.add("")
   for d in dirs:
     let v = agentSkills.validateSkill(d)
+    let aud = agentAudit.auditSkill(d, auditCfg)
     let mark =
-      if not v.ok(): "✗"
-      elif v.warnings.len > 0: "!"
+      if not v.ok() or aud.criticalCount > 0: "✗"
+      elif v.warnings.len > 0 or aud.findings.len > 0: "!"
       else: "✓"
     result.add(mark & " " & v.dirName & "  (" & $v.spec.bodyLines & "/" &
         $agentSkills.RecommendedMaxLines & " lines · ~" &
-        $v.spec.approxTokens & "/" & $agentSkills.RecommendedMaxTokens & " tokens)")
-    if v.errors.len == 0 and v.warnings.len == 0:
-      result.add("    all required & recommended checks passed")
+        $v.spec.approxTokens & "/" & $agentSkills.RecommendedMaxTokens &
+        " tokens · audit: " & $aud.findings.len & ")")
+    if v.errors.len == 0 and v.warnings.len == 0 and aud.findings.len == 0:
+      result.add("    all spec & security checks passed")
     for e in v.errors:
-      result.add("    ✗ error [" & e.field & "]: " & e.message)
+      result.add("    ✗ spec  [" & e.field & "]: " & e.message)
     for w in v.warnings:
       result.add("    ! warn  [" & w.field & "]: " & w.message)
+    for f in aud.findings:
+      result.add("    ✗ audit [" & $f.severity & ":" & f.ruleId & "] " &
+          f.relPath & ":" & $f.line & " — " & f.message)
     result.add("")
+
+proc buildSkillDiffLines*(root: string): seq[string] =
+  let diffs = agentSkillOps.diffSkills(root)
+  if diffs.len == 0:
+    return @["All skill targets are in sync with " & skillsDir(root) & "."]
+  result.add("Skill Target Diff (" & $diffs.len & " item(s))")
+  result.add("")
+  for d in diffs:
+    result.add("[" & $d.kind & "] " & d.skill & "  (" & $d.mode & ")  " & d.target)
+    result.add("    " & d.detail)
+  result.add("")
+  result.add("Press `p` to sync links/copies, or `O` to collect unmanaged target skills.")
 
 proc buildSkillPromptLines*(skillName, root: string): seq[string] =
   let allSkills = agentSkills.listSkills(root)
@@ -424,10 +449,11 @@ proc buildSkillPromptLines*(skillName, root: string): seq[string] =
   agentSkills.renderSkillsPrompt(chosen, "xml").strip().splitLines()
 
 proc buildSkillDrill*(skillName, root: string): DrillFrame =
-  let dir = skillsDir(root) / skillName
+  let dir = agentSkills.resolveStoreSkillDir(skillName, skillsDir(root))
   let skillMd = dir / "SKILL.md"
   let files = agentSkills.collectFiles(dir)
   let val = agentSkills.validateSkill(dir)
+  let aud = agentAudit.auditSkill(dir, appConfig().skillAudit)
 
   var mainItems, scriptItems, refItems, assetItems, otherItems: seq[TuiItem]
   for f in files:
@@ -493,6 +519,24 @@ proc buildSkillDrill*(skillName, root: string): DrillFrame =
       readOnly: true,
       detail: @["Field: " & w.field, "Severity: warning", "", w.message, "",
           "Press `e` to edit SKILL.md"],
+    ))
+  for f in aud.findings:
+    let k = if f.severity == asCritical: "bad" elif f.severity ==
+        asHigh: "warn" else: "info"
+    specItems.add(TuiItem(
+      id: skillName & ":audit:" & f.ruleId & ":" & $f.line,
+      kind: ikInfo,
+      title: "Audit [" & $f.severity & "]: " & f.ruleId,
+      meta: f.relPath & ":" & $f.line,
+      metaRight: $f.severity,
+      subtitle: f.message,
+      badge: "audit",
+      badgeKind: k,
+      dotKind: k,
+      editPath: dir / f.relPath,
+      readOnly: true,
+      detail: @["Rule: " & f.ruleId, "Severity: " & $f.severity,
+          "File: " & f.relPath & ":" & $f.line, "", f.message, "", f.snippet],
     ))
   specItems.add(TuiItem(
     id: skillName & ":prompt-xml",

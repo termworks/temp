@@ -53,8 +53,10 @@ pops back up.
 | `d` | Delete selected store item (Yes/No confirmation) |
 | `i` | Install a template or skill from a git URL, `owner/repo`, or local path |
 | `u` | Update git-installed skill(s) from upstream |
-| `V` | Validate selected skill (or all skills) against `agentskills.io/specification` |
+| `V` | Validate & security-audit selected skill (or all skills) |
 | `W` | Auto-fix selected skill (move extra fields to `metadata`, normalize `allowed-tools`, `chmod +x` scripts) |
+| `D` | Show target diff (missing, outdated, shadowed, unmanaged, stale links/copies) |
+| `O` | Collect unmanaged skills from target directories into the store |
 | `X` | Preview `<available_skills>` XML prompt catalog |
 | `p` | Apply agents, link skills, and write global rules locally |
 | `A` | Apply the selected template to a target directory |
