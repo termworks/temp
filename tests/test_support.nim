@@ -1,4 +1,4 @@
-## Sandboxed temporary workspace helpers for desk tests.
+## Sandboxed temporary workspace helpers for temp tests.
 
 import std/[os, osproc, streams, strtabs]
 
@@ -10,20 +10,23 @@ type
     configDir*: string
     binPath*: string
 
-proc deskBin*(): string =
-  let candidate = getCurrentDir() / "desk"
+proc tempBin*(): string =
+  let fromEnv = getEnv("TEMP_TEST_BIN")
+  if fromEnv.len > 0 and fileExists(fromEnv):
+    return fromEnv
+  let candidate = getCurrentDir() / "temp"
   if fileExists(candidate): candidate
-  else: parentDir(currentSourcePath()) / ".." / "desk"
+  else: parentDir(currentSourcePath()) / ".." / "temp"
 
 proc newTestEnv*(tag: string): TestEnv =
-  let base = getTempDir() / ("desk-test-" & tag & "-" & $getCurrentProcessId())
+  let base = getTempDir() / ("temp-test-" & tag & "-" & $getCurrentProcessId())
   if dirExists(base): removeDir(base)
   result = TestEnv(
     root: base,
     home: base / "home",
     dataDir: base / "data",
     configDir: base / "config",
-    binPath: deskBin(),
+    binPath: tempBin(),
   )
   createDir(result.home)
   createDir(result.dataDir)
@@ -33,14 +36,14 @@ proc cleanup*(env: TestEnv) =
   if env.root.len > 0 and dirExists(env.root):
     removeDir(env.root)
 
-proc runDesk*(env: TestEnv; args: openArray[string]; cwd = "";
+proc runTemp*(env: TestEnv; args: openArray[string]; cwd = "";
     extraEnv: openArray[(string, string)] = @[]): tuple[code: int;
         output: string] =
   var e = newStringTable(modeCaseSensitive)
   for k, v in envPairs():
     e[k] = v
   e["HOME"] = env.home
-  e["DESK_DATA"] = env.dataDir
+  e["TEMP_DATA"] = env.dataDir
   e["XDG_CONFIG_HOME"] = env.configDir
   e["NO_COLOR"] = "1"
   for (k, v) in extraEnv:

@@ -1,21 +1,21 @@
-## Tests for Lua config, CLI router, multi-line geto-style TUI, drill-down, $EDITOR, and sync menus.
+## Tests for Lua config, CLI router, 4-tab geto-style TUI, drill-down, $EDITOR, and sync menus.
 
 import std/[os, strutils, unittest]
 
 import boba
 
-import ../src/desk/agents/render as agentRender
-import ../src/desk/agents/rules as agentRules
-import ../src/desk/core/fs
-import ../src/desk/core/paths
-import ../src/desk/projects/store
-import ../src/desk/projects/types
-import ../src/desk/tui/actions
-import ../src/desk/tui/app
-import ../src/desk/tui/model
-import ../src/desk/tui/overlay
-import ../src/desk/tui/render
-import ../src/desk/tui/state
+import ../src/temp/agents/render as agentRender
+import ../src/temp/agents/rules as agentRules
+import ../src/temp/core/config
+import ../src/temp/core/fs
+import ../src/temp/core/paths
+import ../src/temp/templates/templates
+import ../src/temp/tui/actions
+import ../src/temp/tui/app
+import ../src/temp/tui/model
+import ../src/temp/tui/overlay
+import ../src/temp/tui/render
+import ../src/temp/tui/state
 import ./test_support
 
 proc keyMsg(s: string): Msg =
@@ -33,55 +33,46 @@ proc keyMsg(s: string): Msg =
     let ch = if s.len > 0: int32(s[0].ord) else: int32(0)
     KeyPressMsg(key: Key(code: ch, text: s))
 
-proc sendKeys(app: DeskApp; keys: openArray[string]): Cmd =
+proc sendKeys(app: TempApp; keys: openArray[string]): Cmd =
   var last: Cmd = nil
   for k in keys:
     let (_, c) = Model(app).update(keyMsg(k))
     if c != nil: last = c
   last
 
-suite "config and overhauled desk TUI":
-  test "desk config init, check, path, and hooks":
+suite "config and 4-tab temp TUI":
+  test "temp config init, check, path, and apply hooks":
     let env = newTestEnv("cfg")
     defer: env.cleanup()
 
-    let r1 = env.runDesk(["config", "init"])
+    let r1 = env.runTemp(["config", "init"])
     check r1.code == 0
-    let r2 = env.runDesk(["config", "check"])
+    let r2 = env.runTemp(["config", "check"])
     check r2.code == 0
     check "Config OK" in r2.output
 
     let hookLog = env.root / "hook.txt"
-    writeFile(env.configDir / "desk" / "init.lua",
+    writeFile(env.configDir / "temp" / "init.lua",
         """
-local desk = require("desk")
-desk.on.project_add(function(ctx)
+local temp = require("temp")
+temp.on.apply(function(ctx)
   local f = io.open(""" & "\"" & hookLog & "\"" & """, "w")
-  f:write(ctx.name .. ":" .. ctx.path)
+  f:write(ctx.template .. ":" .. ctx.name)
   f:close()
 end)
 """)
-    let r3 = env.runDesk(["project", "add", "hooked", "--path", env.root])
+    let target = env.root / "hooked_app"
+    let r3 = env.runTemp(["new", "nim", target, "--no-git"])
     check r3.code == 0
     check fileExists(hookLog)
-    check readFile(hookLog).startsWith("hooked:")
+    check readFile(hookLog) == "nim:hooked_app"
 
-  test "3-line cards, drill-down layers, $EDITOR resolution, modals, and search":
+  test "4-tab 3-line cards, drill-down, $EDITOR resolution, modals, and search":
     let env = newTestEnv("tui")
     defer: env.cleanup()
     discard ensureStoreLayout(env.dataDir)
 
-    var p = Project(name: "demo", namespace: "default", language: "nim",
-        description: "Demo Nim workspace")
-    p.setCheckout("", env.root)
-    saveProject(p, env.dataDir)
-    let pl = addPlan("demo", "TUI Overhaul",
-        notes = "Multi-line cards and editor", root = env.dataDir)
-    discard addTask("demo", "Build 3-line cards", 2, planNumber = pl.number,
-        notes = "Match geto card aesthetic", root = env.dataDir)
-    writeDoc("demo", "architecture.md", "# Architecture\n\nDetails here.\n",
-        env.dataDir)
-
+    discard seedTemplates(root = env.dataDir)
     agentRender.saveAgent("critic", StarterAgent.replace("$name",
         "critic").replace("$description", "Stateless reviewer"), env.dataDir)
     atomicWriteFile(skillsDir(env.dataDir) / "caveman" / "SKILL.md",
@@ -93,44 +84,46 @@ end)
 
     let snap = loadTuiSnapshot(env.dataDir)
     let txt = renderSnapshot(snap)
-    check "Projects:" in txt
     check "Templates:" in txt
     check "Agents:" in txt
+    check "Skills:" in txt
+    check "Rules:" in txt
 
-    let app = newDeskApp(snap, pkProjects, width = 132, height = 34)
+    let app = newTempApp(snap, pkTemplates, width = 132, height = 34)
 
-    # Layer 1 dashboard renders 3-line cards with metadata, subtitle, and preview.
     let frame = stripAnsi(renderDashboard(app))
-    check "desk · Projects" in frame
-    check "demo" in frame
-    check "Demo Nim workspace" in frame
-    check "1 tasks" in frame
+    check "temp · Templates" in frame
+    check "1 Templates" in frame
+    check "2 Agents" in frame
+    check "3 Skills" in frame
+    check "4 Rules" in frame
     check "e edit" in frame
 
-    # Drill into Project (Layer 2: Tasks · Plans · Docs · Rules · Config)
+    # Drill into Template (Layer 2: Files)
     discard sendKeys(app, ["enter"])
     check app.inDrill()
-    check app.currentDrill().kind == dkProject
-    let projFrame = stripAnsi(renderDashboard(app))
-    check "desk › Projects › demo" in projFrame
-    check "Build 3-line cards" in projFrame
-    check "Match geto card aesthetic" in projFrame
-
-    # Switch to Plans inside Project, then drill into Plan (Layer 3!)
-    discard sendKeys(app, ["tab"])
-    check currentScope(app).name == "Plans"
-    discard sendKeys(app, ["enter"])
-    check app.drill.len == 2
-    check app.currentDrill().kind == dkPlan
-    check "Build 3-line cards" in stripAnsi(renderDashboard(app))
-
-    # Pop back twice cleanly
-    discard sendKeys(app, ["esc", "esc"])
+    check app.currentDrill().kind == dkTemplate
+    let tplFrame = stripAnsi(renderDashboard(app))
+    check "temp › Templates ›" in tplFrame
+    check "template.lua" in tplFrame
+    discard sendKeys(app, ["esc"])
     check not app.inDrill()
 
-    # Switch to Agents -> Skills -> drill into skill files -> edit in $EDITOR
-    discard sendKeys(app, ["3", "tab"])
-    check currentScope(app).name == "Skills"
+    # Switch to Agents (tab 2) and drill into Source & Targets
+    discard sendKeys(app, ["2"])
+    check app.pillar == pkAgents
+    let agentFrame = stripAnsi(renderDashboard(app))
+    check "critic" in agentFrame
+    check "Stateless reviewer" in agentFrame
+    discard sendKeys(app, ["enter"])
+    check app.inDrill()
+    check app.currentDrill().kind == dkAgent
+    check "AGENT.md" in stripAnsi(renderDashboard(app))
+    discard sendKeys(app, ["esc"])
+
+    # Switch to Skills (tab 3) -> drill into skill files -> edit in $EDITOR
+    discard sendKeys(app, ["3"])
+    check app.pillar == pkSkills
     let skillFrame = stripAnsi(renderDashboard(app))
     check "caveman" in skillFrame
     check "Short replies" in skillFrame
@@ -138,11 +131,24 @@ end)
     discard sendKeys(app, ["enter"])
     check app.inDrill()
     check app.currentDrill().kind == dkSkill
+    check app.currentDrill().scopes.len == 5
     let filesFrame = stripAnsi(renderDashboard(app))
     check "SKILL.md" in filesFrame
     check "scripts/check.sh" in filesFrame
+    check "Scripts" in filesFrame
+    check "References" in filesFrame
+    check "Assets" in filesFrame
+    check "Spec" in filesFrame
 
-    # Pressing `e` returns an ExecProcess Cmd targeting SKILL.md
+    # V opens spec validation modal and X opens <available_skills> XML modal
+    discard sendKeys(app, ["V"])
+    check app.mode == modeOverlay
+    check "Skill Validation" in stripAnsi(Model(app).view().content)
+    discard sendKeys(app, ["esc", "X"])
+    check app.mode == modeOverlay
+    check "<available_skills>" in stripAnsi(Model(app).view().content)
+    discard sendKeys(app, ["esc"])
+
     let editCmd = sendKeys(app, ["e"])
     check editCmd != nil
     let editMsg = editCmd()
@@ -151,7 +157,6 @@ end)
     check em.args.len >= 1
     check em.args[^1].endsWith("caveman/SKILL.md")
 
-    # Resolve editor with flags (e.g. `code --wait`)
     let (edExe, edArgs) = resolveEditorCmd("/tmp/test.md", "code --wait")
     check edExe == "code"
     check edArgs == @["--wait", "/tmp/test.md"]
@@ -161,15 +166,15 @@ end)
     check app.mode == modeMenu
     check app.menu.kind == menuSync
     let syncView = stripAnsi(Model(app).view().content)
-    check "Sync desk (knot)" in syncView
+    check "Sync temp (knot)" in syncView
     check "Dry-run preview" in syncView
     discard sendKeys(app, ["esc"])
     check app.mode == modeMain
 
-    # Global full-text search finds doc content across store
-    let hits = runGlobalSearch("Architecture", env.dataDir)
+    # Global full-text search finds rule content across store
+    let hits = runGlobalSearch("built-in tools", env.dataDir)
     check hits.len >= 1
-    check hits[0].kind == "doc"
+    check hits[0].kind == "rule"
 
     # Confirm delete modal uses Yes/No pills (defaults to No) and cancels safely
     discard sendKeys(app, ["d"])
@@ -181,7 +186,7 @@ end)
     discard sendKeys(app, ["n"])
     check app.mode == modeMain
 
-    # Full help toggle renders all 3 columns and updates pagination safely
+    # Full help toggle renders all 3 columns
     discard sendKeys(app, ["?"])
     check app.showFullHelp
     let helpFrame = stripAnsi(renderDashboard(app))
@@ -199,7 +204,49 @@ end)
     discard sendKeys(app, ["esc"])
     check app.filter == ""
 
-    # CLI snapshot still works for Nix installCheckPhase
-    let cliSnap = env.runDesk(["tui", "--snapshot"])
+    # Switch to Rules (tab 4)
+    discard sendKeys(app, ["4"])
+    check app.pillar == pkRules
+    check "global" in stripAnsi(renderDashboard(app))
+
+    # CLI snapshot and search work cleanly
+    let cliSnap = env.runTemp(["tui", "--snapshot"])
     check cliSnap.code == 0
-    check "Projects:" in cliSnap.output
+    check "Templates:" in cliSnap.output
+    check "Agents:" in cliSnap.output
+    check "Skills:" in cliSnap.output
+    check "Rules:" in cliSnap.output
+
+    let cliSearch = env.runTemp(["search", "terse"])
+    check cliSearch.code == 0
+    check "caveman" in cliSearch.output
+
+  test "temp.tui.keys custom keybindings dispatch in TUI":
+    let env = newTestEnv("tui-keys")
+    defer: env.cleanup()
+    discard ensureStoreLayout(env.dataDir)
+    createDir(env.configDir / "temp")
+    writeFile(env.configDir / "temp" / "init.lua", """
+local temp = require("temp")
+temp.tui.keys["d"] = false
+temp.tui.keys["x"] = function(ctx)
+  return { message = "custom:" .. ctx.pillar }
+end
+temp.tui.keys["z"] = function(ctx)
+  return { tab = "rules" }
+end
+""")
+    putEnv("XDG_CONFIG_HOME", env.configDir)
+    reloadAppConfig()
+    defer:
+      delEnv("XDG_CONFIG_HOME")
+      reloadAppConfig()
+
+    let app = newTempApp(loadTuiSnapshot(env.dataDir), pkTemplates, width = 120,
+        height = 30)
+    discard sendKeys(app, ["d"])
+    check app.mode == modeMain
+    discard sendKeys(app, ["x"])
+    check app.message == "custom:templates"
+    discard sendKeys(app, ["z"])
+    check app.pillar == pkRules

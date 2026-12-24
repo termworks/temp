@@ -1,6 +1,6 @@
-local desk = require("desk")
+local temp = require("temp")
 
-desk.template("fol", {
+temp.template("fol", {
   description = "FOL CLI app with build.fol, .make.lua, flake.nix, tests, and release hooks",
   language = "fol",
   framework = "cli",

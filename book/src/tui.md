@@ -1,43 +1,71 @@
-# TUI
+# 4-Tab TUI
 
-The TUI provides a terminal dashboard over the same command/storage logic used
-by the CLI.
+Running `temp` with no arguments (or `temp tui`) launches the interactive 4-tab terminal dashboard
+over the unified store.
 
 ```sh
-desk tui
-desk tui --snapshot
-desk tui --command "project list"
+temp
+temp tui
+temp tui --snapshot
 ```
 
-Inside the TUI, `a` opens field-based add forms, `:` opens a command palette,
-and overlays support scrolling for long output.
+`--snapshot` renders a static non-interactive snapshot of the store to stdout.
 
-## The views
+## Layout
 
-| | |
-|---|---|
-| **Projects** | every project with the machine it lives on, its path and language |
-| **Machines** | every machine: addresses, how many projects are on it, and what it is — plus a `local` row for this one |
-| **Templates** | what `desk template list` shows |
-| **Sync** | the named sync targets |
+The dashboard is organized around four top-level tabs (`1 Templates · 2 Agents · 3 Skills · 4 Rules`):
 
-There is no separate "hosts" view: a machine *is* the host, and how many projects are on it is a
-column rather than a screen. This machine gets a `local` row even though it is not in the registry —
-a list that answers "where is everything" with everything except here is not answering.
+| Tab | Key | What it shows |
+| --- | --- | --- |
+| **Templates** | `1` | store and bundled scaffolding templates, language, flavours, and description |
+| **Agents** | `2` | canonical `AGENT.md` profiles and their rendered target status across tools |
+| **Skills** | `3` | `SKILL.md` bundles, `agentskills.io` spec compliance, resource layout (`S/R/A`), and symlink status per tool |
+| **Rules** | `4` | global and named `AGENTS.md` rule scopes |
 
-The OS column comes from whatever `desk machine facts` last collected, so it is blank until that has
-run once, and is never gathered while the dashboard is opening.
+Each row renders as a 3-line zebra card with a live preview pane on wide terminals (toggle with `v`,
+or open a full-screen reader modal on narrow terminals). Pressing `Enter` on a **Template**,
+**Agent**, or **Skill** drills down into its files and rendered targets; inside a **Skill**,
+`Tab` / `[` / `]` switch between `All · Scripts · References · Assets · Spec`. `Esc` or `Backspace`
+pops back up.
 
 ## Keys
 
-```
-↑/↓ move · ←/→ tabs · 1-9 jump to a tab · enter details
-s where · a add · d delete · / filter · : command · r reload · q quit
-```
+### Navigation
 
-`s` on a project shows how to reach it — the path if it is here, the ssh command if it is not. It
-prints rather than connects: the TUI owns the terminal, so it cannot hand it to ssh and give it
-back. Copy the line, or leave the TUI and run `desk ssh NAME`.
+| Key | Action |
+| --- | --- |
+| `1` / `2` / `3` / `4` | Switch tab (`Templates` · `Agents` · `Skills` · `Rules`) |
+| `[` / `]` or `Tab` / `Shift-Tab` | Cycle tabs (or sub-scopes inside drill-down) |
+| `j` / `k` / `↑` / `↓` | Move card selection |
+| `h` / `l` / `PgUp` / `PgDn` / `b` / `f` | Previous / next page (or drill in / back) |
+| `g` / `G` | Jump to first / last item |
+| `Enter` | Drill into Template / Agent / Skill, or open full reader |
+| `Esc` / `Backspace` | Pop drill-down layer or clear active filter |
+| `J` / `K` / `Ctrl-D` / `Ctrl-U` | Scroll preview pane |
+| `v` | Toggle preview pane (or open reader modal on narrow screens) |
 
-`enter` and `d` act on the project on *that host*: with the same name on two machines, the row you
-are on is the one that is opened or removed.
+### Editing, skills, search & sync
+
+| Key | Action |
+| --- | --- |
+| `e` | Open selected template, agent, skill, or rule in `$EDITOR` |
+| `a` | Create a new item in the current tab (opens directly in `$EDITOR`) |
+| `d` | Delete selected store item (Yes/No confirmation) |
+| `i` | Install a template or skill from a git URL, `owner/repo`, or local path |
+| `u` | Update git-installed skill(s) from upstream |
+| `V` | Validate selected skill (or all skills) against `agentskills.io/specification` |
+| `W` | Auto-fix selected skill (move extra fields to `metadata`, normalize `allowed-tools`, `chmod +x` scripts) |
+| `X` | Preview `<available_skills>` XML prompt catalog |
+| `p` | Apply agents, link skills, and write global rules locally |
+| `A` | Apply the selected template to a target directory |
+| `B` | Seed bundled templates, starter agents, and starter skills into the store |
+| `S` | Open the `knot` sync menu (`knot sync temp`: all scopes, dry-run, pull, push, or specific scope) |
+| `/` | Live filter the current list |
+| `F` / `Ctrl-F` | Global full-text search across templates, agents, skills, and rules (`Enter` jumps, `Ctrl-E` edits) |
+| `C` | Edit `~/.config/temp/init.lua` in `$EDITOR` (reloads config on exit) |
+| `I` | Open `temp doctor` diagnostics modal |
+| `r` | Reload store and Lua configuration |
+| `?` / `q` | Toggle full help · Pop drill-down or quit |
+
+Custom keybindings, colors, icons, starting tab, and optional `pixy` chrome can be configured in
+`~/.config/temp/init.lua` — see [Configuration](./config.md).

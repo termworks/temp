@@ -1,6 +1,6 @@
-local desk = require("desk")
+local temp = require("temp")
 
-desk.template("rust", {
+temp.template("rust", {
   description = "Rust library starter with Cargo, .make.lua, flake.nix, tests, and release hooks",
   language = "rust",
   framework = "library",

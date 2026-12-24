@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.16.0] - 2026-12-24
+
+### <!-- 0 -->⛰️  Features
+
+- [**breaking**] Rename desk to temp and add skills spec
+
 ## [0.15.4] - 2026-12-17
 
 ### <!-- 0 -->⛰️  Features
