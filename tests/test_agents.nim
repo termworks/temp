@@ -1,14 +1,14 @@
-## Tests for the Agents pillar: AGENT.md rendering (incl. Magi), skills, rules, and apply.
+## Tests for agents, skills, rules, and local tool application.
 
 import std/[os, strutils, unittest]
 
-import ../src/desk/agents/apply
-import ../src/desk/agents/render
-import ../src/desk/agents/rules
-import ../src/desk/agents/skills
+import ../src/temp/agents/apply
+import ../src/temp/agents/render
+import ../src/temp/agents/rules
+import ../src/temp/agents/skills
 import ./test_support
 
-suite "agents pillar":
+suite "agents, skills, and rules":
   test "render AGENT.md for all 6 tools including Magi":
     let raw = """---
 name: critic
@@ -51,12 +51,15 @@ Review diffs ruthlessly.
     check claude.relPath == ".claude/agents/critic.md"
     check "disallowedTools:" in claude.content
 
+    let codex = toCodex(prof)
+    check "# Written by temp from AGENT.md." in codex.content
+
   test "seed agents & skills, link directly, and apply rules safely":
     let env = newTestEnv("agents-apply")
     defer: env.cleanup()
 
     putEnv("HOME", env.home)
-    putEnv("DESK_SKILL_TARGETS", env.home / ".claude/skills:" & env.home / ".config/magi/skills")
+    putEnv("TEMP_SKILL_TARGETS", env.home / ".claude/skills:" & env.home / ".config/magi/skills")
     createDir(env.home / ".claude")
     createDir(env.home / ".config/magi")
 
@@ -66,7 +69,6 @@ Review diffs ruthlessly.
     check sSeed.added >= 3
 
     writeRule("global", "# Global Agent Rules\nBe concise.\n", env.dataDir)
-    # Pre-existing hand-written file must never be clobbered.
     writeFile(env.home / ".claude/CLAUDE.md", "# User custom file\n")
 
     let rep = applyAll(root = env.dataDir)
@@ -77,3 +79,6 @@ Review diffs ruthlessly.
     check symlinkExists(env.home / ".config/magi/skills/spec")
     check readFile(env.home / ".claude/CLAUDE.md") == "# User custom file\n"
     check rep.rulesLeft.len == 1
+    check not deleteAgent("../escape", env.dataDir)
+    check not deleteSkill("../escape", env.dataDir)
+    check not deleteRule("../escape", env.dataDir)

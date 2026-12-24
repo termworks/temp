@@ -1,6 +1,6 @@
-local desk = require("desk")
+local temp = require("temp")
 
-desk.template("go", {
+temp.template("go", {
   description = "Go CLI app with .make.lua, flake.nix, tests, and release hooks",
   language = "go",
   framework = "cli",

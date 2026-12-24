@@ -1,5 +1,5 @@
 {
-  description = "desk — projects, templates, and coding agents";
+  description = "temp — templates, coding agents, skills, and rules engine";
 
   nixConfig = {
     extra-substituters = [ "https://cache.bresilla.com/bresilla" ];
@@ -38,12 +38,12 @@
           hash = "sha256-X/kfDh1FowuBhkPPqzSJ7IhA8IvDsTqroAU4YICI5iM=";
         };
 
-        desk = pkgs.stdenv.mkDerivation (finalAttrs: {
-          pname = "desk";
-          version = builtins.head (builtins.match ".*version[[:space:]]*=[[:space:]]*\"([^\"]+)\".*" (builtins.readFile ./desk.nimble));
+        temp = pkgs.stdenv.mkDerivation (finalAttrs: {
+          pname = "temp";
+          version = builtins.head (builtins.match ".*version[[:space:]]*=[[:space:]]*\"([^\"]+)\".*" (builtins.readFile ./temp.nimble));
           src = pkgs.lib.cleanSource ./.;
           nativeBuildInputs = [ pkgs.nim ];
-          DESK_LUA = pkgs.pkgsMusl.lua5_4;
+          TEMP_LUA = pkgs.pkgsMusl.lua5_4;
           buildPhase = ''
             runHook preBuild
             export HOME=$TMPDIR
@@ -52,40 +52,40 @@
             nim c -d:release --cc:gcc --noNimblePath --path:"$TMPDIR/bobabrew/src" \
               --gcc.exe:${pkgs.musl.dev}/bin/musl-gcc \
               --gcc.linkerexe:${pkgs.musl.dev}/bin/musl-gcc \
-              --passL:-static --out:desk src/desk.nim
+              --passL:-static --out:temp src/temp.nim
             runHook postBuild
           '';
           installPhase = ''
             runHook preInstall
-            install -Dm755 desk $out/bin/desk
-            mkdir -p $out/share/desk
-            cp -r config/templates config/agents config/skills $out/share/desk/
+            install -Dm755 temp $out/bin/temp
+            mkdir -p $out/share/temp
+            cp -r config/templates config/agents config/skills $out/share/temp/
             runHook postInstall
           '';
           doInstallCheck = true;
           installCheckPhase = ''
             runHook preInstallCheck
-            export HOME=$TMPDIR/desk-home
+            export HOME=$TMPDIR/temp-home
             export XDG_CONFIG_HOME=$HOME/config
-            export DESK_DATA=$HOME/data
+            export TEMP_DATA=$HOME/data
             mkdir -p "$HOME"
             cd "$HOME"
-            test "$($out/bin/desk --version)" = '${finalAttrs.version}'
-            $out/bin/desk --help
-            $out/bin/desk init --seed
-            $out/bin/desk tui --snapshot | grep -F 'Projects:'
-            $out/bin/desk template list --raw | grep -F fol
-            $out/bin/desk template apply nim "$HOME/generated" --name cache_smoke --no-git
+            test "$($out/bin/temp --version)" = '${finalAttrs.version}'
+            $out/bin/temp --help
+            $out/bin/temp init --seed
+            $out/bin/temp tui --snapshot | grep -F 'Templates:'
+            $out/bin/temp template list --raw | grep -F fol
+            $out/bin/temp template apply nim "$HOME/generated" --name cache_smoke --no-git
             test -f "$HOME/generated/cache_smoke.nimble"
-            if readelf -l $out/bin/desk | grep -q INTERP; then exit 1; fi
-            if readelf -d $out/bin/desk | grep -q NEEDED; then exit 1; fi
+            if readelf -l $out/bin/temp | grep -q INTERP; then exit 1; fi
+            if readelf -d $out/bin/temp | grep -q NEEDED; then exit 1; fi
             runHook postInstallCheck
           '';
           meta = {
-            description = "Projects, templates, and coding agents CLI";
-            homepage = "https://github.com/termworks/desk";
+            description = "Templates, coding agents, skills, and rules engine";
+            homepage = "https://github.com/termworks/temp";
             license = pkgs.lib.licenses.mit;
-            mainProgram = "desk";
+            mainProgram = "temp";
             platforms = pkgs.lib.platforms.linux;
           };
         });
@@ -103,10 +103,10 @@
           ];
         });
       } // (if builtins.elem system [ "x86_64-linux" "aarch64-linux" ] then {
-        packages = { default = desk; inherit desk; };
-        apps.default = { type = "app"; program = "${desk}/bin/desk"; };
-        apps.desk = { type = "app"; program = "${desk}/bin/desk"; };
-        checks.desk = desk;
+        packages = { default = temp; inherit temp; };
+        apps.default = { type = "app"; program = "${temp}/bin/temp"; };
+        apps.temp = { type = "app"; program = "${temp}/bin/temp"; };
+        checks.temp = temp;
       } else {})
     );
 }

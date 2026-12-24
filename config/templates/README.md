@@ -1,23 +1,23 @@
-# desk bundled templates
+# temp bundled templates
 
-Install these into your desk template registry:
+Install these into your temp template registry:
 
 ```sh
-desk init
+temp init --seed
 ```
 
 Then create projects:
 
 ```sh
-desk template apply go /tmp/my-go-tool --name my_go_tool
-desk template apply zig /tmp/my-zig-tool --name my_zig_tool
-desk template apply nim /tmp/my-nim-tool --name my_nim_tool
-desk template apply rust /tmp/my-rust-lib --name my_rust_lib
-desk template apply cpp /tmp/my-cpp-lib --name my_cpp_lib
-desk template apply python /tmp/my-python-tool --name my_python_tool
-desk template apply python /tmp/my-uv-tool --name my_uv_tool --flavour uv
-desk template apply python /tmp/my-pixi-tool --name my_pixi_tool --flavour pixi
-desk template apply python /tmp/my-mamba-tool --name my_mamba_tool --flavour micromamba
+temp template apply go /tmp/my-go-tool --name my_go_tool
+temp template apply zig /tmp/my-zig-tool --name my_zig_tool
+temp template apply nim /tmp/my-nim-tool --name my_nim_tool
+temp template apply rust /tmp/my-rust-lib --name my_rust_lib
+temp template apply cpp /tmp/my-cpp-lib --name my_cpp_lib
+temp template apply python /tmp/my-python-tool --name my_python_tool
+temp template apply python /tmp/my-uv-tool --name my_uv_tool --flavour uv
+temp template apply python /tmp/my-pixi-tool --name my_pixi_tool --flavour pixi
+temp template apply python /tmp/my-mamba-tool --name my_mamba_tool --flavour micromamba
 ```
 
 For a missing target, `--name` may be omitted and the target directory name is

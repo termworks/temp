@@ -3,21 +3,32 @@
 Build locally with the repo recipes (`.make.lua`, via [oslo](https://github.com/termworks/oslo)):
 
 ```sh
-make build
+nix develop .#ci
+oslo make build
 ```
 
-The binary is written to `./desk`.
+(Inside an `oslo` prompt in the repository, `make` runs `oslo make` directly.)
+
+The static musl binary is written to `./temp`. For a faster dynamic build against the host libc
+while iterating, use `oslo make build-gnu`.
 
 Run the local verification gate:
 
 ```sh
-make verify
-make build
-make clean
+oslo make verify
+oslo make build
+oslo make clean
 ```
 
-Install into `~/.local/bin`:
+Install the binary into `~/.local/bin` and mirror bundled assets from `config/` into
+`~/.config/temp`:
 
 ```sh
-make install
+oslo make install
+```
+
+Initialize your unified store and seed the bundled templates, starter agents, and starter skills:
+
+```sh
+temp init --seed
 ```

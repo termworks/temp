@@ -1,6 +1,6 @@
-local desk = require("desk")
+local temp = require("temp")
 
-desk.template("zig", {
+temp.template("zig", {
   description = "Zig CLI app with build.zig, .make.lua, flake.nix, and release hooks",
   language = "zig",
   framework = "cli",

@@ -1,7 +1,7 @@
 /target
 /.direnv
 /.devbox
-/desk
+/temp
 /bin
 /nimcache
 /coverage.out

@@ -1,4 +1,4 @@
-local desk = require("desk")
+local temp = require("temp")
 
 -- This template is a logical unit, not just a pile of files. What it generates assumes the flake's
 -- dev shell: `.env.lua` brings it up and `.make.lua` runs the toolchain it provides.
@@ -13,25 +13,25 @@ local desk = require("desk")
 -- set, and warning is the honest answer where dropping one would not be.
 
 
-desk.on.check(function(ctx)
-  if desk.sys.has("nix") then
+temp.on.check(function(ctx)
+  if temp.sys.has("nix") then
     return
   end
-  desk.warn("nix is not installed, so the flake dev shell and .env.lua will not work here")
+  temp.warn("nix is not installed, so the flake dev shell and .env.lua will not work here")
 
   local missing = {}
   for _, tool in ipairs({ "valac", "meson", "ninja" }) do
-    if not desk.sys.has(tool) then
+    if not temp.sys.has(tool) then
       missing[#missing + 1] = tool
     end
   end
   if #missing > 0 then
-    desk.warn("  and these are not on $PATH either: " .. table.concat(missing, ", "))
-    desk.warn("  `make build` will not work until one of those is fixed")
+    temp.warn("  and these are not on $PATH either: " .. table.concat(missing, ", "))
+    temp.warn("  `make build` will not work until one of those is fixed")
   end
 
   -- Vala emits C, so a Vala compiler on its own is not enough to produce a binary.
-  if desk.sys.has("valac") and not desk.sys.has("cc") and not desk.sys.has("gcc") then
-    desk.warn("  valac is here but no C compiler is; vala compiles through C and needs one")
+  if temp.sys.has("valac") and not temp.sys.has("cc") and not temp.sys.has("gcc") then
+    temp.warn("  valac is here but no C compiler is; vala compiles through C and needs one")
   end
 end)

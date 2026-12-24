@@ -1,57 +1,61 @@
 <img align="right" width="32%" src="./misc/pilot.png">
 
-desk
+temp
 ====
 
-`desk` manages your **projects**, **templates**, and **coding agents** from one unified
-plain-file store (`~/.local/share/desk`, or `$DESK_DATA`) — no database, no daemon, and no
-central server required.
+`temp` is a focused **templates, coding agents, skills, and rules engine** backed by one plain-file
+store (`~/.local/share/temp`, or `$TEMP_DATA`) — no database, no daemon, and no central server
+required.
 
-`desk` alone opens the 3-pillar master-detail TUI. Run `desk <pillar> -h` for any subcommand.
+`temp` alone opens the 4-tab terminal dashboard (`1 Templates · 2 Agents · 3 Skills · 4 Rules`).
+Run `temp <command> -h` for any subcommand.
 
-## Hierarchy
+## Commands
 
-| Pillar | Alias | What it owns |
+| Command | Alias | What it owns |
 | --- | --- | --- |
-| **`project`** | `p` | projects, `todo`, `plan`, `doc`, `status`, `where`, `search`, `clone`, `adopt`, `discover` |
-| **`template`** | `t` | Lua-driven project scaffolding templates (`list`, `show`, `apply`, `new`, `edit`, `install`, `seed`) |
-| **`agent`** | `a` | canonical `AGENT.md` profiles, `skill`, `rule` (`AGENTS.md`), and `apply` across Claude, OpenCode, Gemini/Antigravity, Codex, Muse, and Magi |
+| **`template`** | `t`, `tpl` | Lua-driven project scaffolding templates (`list`, `show`, `new`, `edit`, `rm`, `apply`, `install`, `seed`) |
+| **`new`** | — | shortcut for `temp template apply TEMPLATE TARGET [options]` |
+| **`agent`** | `a` | canonical `AGENT.md` profiles (`list`, `show`, `new`, `edit`, `rm`, `apply`, `seed`) across Claude Code, OpenCode, Gemini CLI / Antigravity, Codex, Muse, and Magi |
+| **`skill`** | `sk` | [Agent Skills](https://agentskills.io/specification) workbench (`list`, `show`, `validate`, `fix`, `prompt`, `props`, `export`, `import`, `new`, `add-file`, `edit`, `rm`, `install`, `update`, `link`, `seed`) |
+| **`rule`** | `r` | global and named `AGENTS.md` standing rules (`show`, `edit`, `set`, `apply`, `list`, `rm`) |
 
-**Daily shortcuts**: `desk todo`, `desk skill`, `desk rule`, `desk status`, `desk search` forward
-straight into their pillar.
-
-**System ops**: `desk tui`, `desk init`, `desk config`, `desk doctor`, `desk completions`.
-
-*(Fleet SSH management and multi-machine sync live in `knot`.)*
+**System ops**: `temp tui`, `temp search` (`find`), `temp sync` (peer-to-peer sync via `knot` QUIC
+pipes), `temp init`, `temp config` (`cfg`), `temp doctor`, `temp completions`.
 
 ## Quick start
 
 ```sh
-desk init --seed                                    # create store + seed templates, agents, skills
-desk project new nim ~/code/thing                   # scaffold from template and register
-desk template apply zig ./mytool                    # scaffold from a template directly
-desk todo add "ship v1" !high                       # shortcut for `desk project todo add`
-desk agent apply                                    # render agents, link skills, place AGENTS.md
+temp init --seed                                    # create store + seed templates, agents, skills
+temp new nim ~/code/thing                           # scaffold from template (shortcut for template apply)
+temp template apply zig ./mytool                    # scaffold from a template directly
+temp skill install https://github.com/owner/repo    # pick and install skills with git origin tracking
+temp skill validate                                 # validate skills against agentskills.io/specification
+temp skill prompt                                   # emit <available_skills> XML prompt catalog
+temp agent apply                                    # render agents, link skills, write global AGENTS.md
+temp sync                                           # sync templates, agents, skills, rules via knot
 ```
 
 ## Unified store layout
 
 ```text
-~/.local/share/desk/
-├── desk.toml               # schema_version = 3
-├── projects/<name>/        # project.toml, tasks/*.md, plans/*.md, docs/*
+~/.local/share/temp/
+├── temp.toml               # schema_version = 3
 ├── templates/<name>/       # template.lua + template files
 ├── agents/<name>/AGENT.md  # rendered into all installed coding tools
-├── skills/<name>/SKILL.md  # symlinked directly into tool skill dirs
-├── rules/<scope>/AGENTS.md # global or per-project standing rules
+├── skills/<name>/SKILL.md  # symlinked directly into tool skill dirs (+ .temp-origin.json)
+├── rules/<scope>/AGENTS.md # global or named standing rules
 └── .local/                 # machine-local state (applied.json)
 ```
+
+Configuration lives in `~/.config/temp/init.lua` (`local temp = require("temp")`; pass `--no-config`
+or `TEMP_NO_CONFIG=1` to bypass).
 
 ## Development
 
 ```sh
 nix develop .#ci
-oslo make build             # static musl ./desk
+oslo make build             # static musl ./temp
 oslo make test
 oslo make verify            # fmt-check + check + test
 ```

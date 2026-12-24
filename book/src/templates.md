@@ -1,59 +1,66 @@
 # Templates
 
-Templates are copied safely with conflict detection, optional dry-runs, and
-explicit symlink handling.
+Templates are copied safely with conflict detection, optional dry-runs, Lua hooks, and explicit
+symlink handling.
 
 ```sh
-desk template add base --description "Base app" --path ./template
-desk template apply base /tmp/new-app --name new_app --dry-run
-desk template apply base /tmp/new-app --name new_app --skip-existing
+temp template list
+temp template show rust
+temp template new my-base "Base app"
+temp template edit my-base
+temp template install https://github.com/owner/repo
+temp template apply rust /tmp/new-app --name new_app --dry-run
+temp template apply rust /tmp/new-app --name new_app --skip-existing
 ```
 
-`--name` is optional only when the target path does not exist. In that case,
-desk creates the directory and uses its final path component as the project
-name:
+`temp new` is a direct shortcut for `temp template apply`:
 
 ```sh
-desk template apply base /tmp/new-app
+temp new rust /tmp/new-app
+```
+
+`--name` is optional only when the target path does not exist. In that case, `temp` creates the
+directory and uses its final path component as the project name:
+
+```sh
+temp new go /tmp/new-app
 # creates /tmp/new-app and uses new-app as the project name
 ```
 
-If the target exists, its path is treated only as the destination and an
-explicit name is required. This means `.` always requires `--name`:
+If the target exists, its path is treated only as the destination and an explicit `--name` is
+required. This means `.` always requires `--name`:
 
 ```sh
-desk template apply base . --name new_app
+temp template apply go . --name new_app
 ```
 
-Bundled starter templates are available for Go, Zig, Nim, Rust, C++, and
-Python:
+Seed the bundled starter templates into your store (`~/.local/share/temp/templates`) with
+`temp init --seed` or `temp template seed`:
 
 ```sh
-desk init
-desk template builtins list
-desk template apply go /tmp/my-go-tool --name my_go_tool
-desk template apply zig /tmp/my-zig-tool --name my_zig_tool
-desk template apply nim /tmp/my-nim-tool --name my_nim_tool
-desk template apply rust /tmp/my-rust-lib --name my_rust_lib
-desk template apply cpp /tmp/my-cpp-lib --name my_cpp_lib
-desk template apply python /tmp/my-python-tool --name my_python_tool
+temp init --seed
+temp template list
+temp new go /tmp/my-go-tool --name my_go_tool
+temp new zig /tmp/my-zig-tool --name my_zig_tool
+temp new nim /tmp/my-nim-tool --name my_nim_tool
+temp new rust /tmp/my-rust-lib --name my_rust_lib
+temp new cpp /tmp/my-cpp-lib --name my_cpp_lib
+temp new python /tmp/my-python-tool --name my_python_tool
 ```
 
-Python defaults to the `nix` flavour: Python, the build backend, pytest, and
-Ruff are composed with `python.withPackages` in `flake.nix`, and no virtual
-environment is created. Optional environment-manager flavours keep the manager
-itself available through Nix:
+Python defaults to the `nix` flavour: Python, the build backend, pytest, and Ruff are composed with
+`python.withPackages` in `flake.nix`, and no virtual environment is created. Optional
+environment-manager flavours keep the manager itself available through Nix:
 
 ```sh
-desk template apply python /tmp/my-uv-tool --name my_uv_tool --flavour uv
-desk template apply python /tmp/my-pixi-tool --name my_pixi_tool --flavour pixi
-desk template apply python /tmp/my-mamba-tool --name my_mamba_tool --flavour micromamba
+temp new python /tmp/my-uv-tool --name my_uv_tool --flavour uv
+temp new python /tmp/my-pixi-tool --name my_pixi_tool --flavour pixi
+temp new python /tmp/my-mamba-tool --name my_mamba_tool --flavour micromamba
 ```
 
-`--flavor` is accepted as an alias for `--flavour`. The generated `.make.lua`
-provides `make setup`; the `uv`, `pixi`, and `micromamba` flavours create their
-respective local environments only when that recipe, or one that depends on it,
-is run.
+`--flavor` is accepted as an alias for `--flavour`. The generated `.make.lua` provides `make setup`;
+the `uv`, `pixi`, and `micromamba` flavours create their respective local environments only when
+that recipe, or one that depends on it, is run.
 
 ## Build systems
 
@@ -90,8 +97,8 @@ The `config/` it installs is the one at the top of the checkout — asked of git
 the working directory — so it works from any directory in the tree. Each entry is mirrored on its
 own, so files you added to the destination yourself are left alone.
 
-desk installs its own templates the same way: they live in `config/templates/` in the checkout, and
-`make configs` puts them in `~/.config/desk/templates/`.
+`temp` installs its own templates the same way: they live in `config/templates/` in the checkout,
+and `oslo make configs` puts them in `~/.config/temp/templates/`.
 
 ### Releasing
 
@@ -123,10 +130,11 @@ another release.
 
 ### A generated project is a repository
 
-`desk template apply` finishes by running `git init`, staging what it wrote, and `git flow init -d
---preset=classic`, so a new project starts on `develop` with `main` beside it, the `feature/`,
-`release/` and `hotfix/` prefixes configured, and one commit holding the generated files. The
-recipes assume this: `make release` runs `git-rel`, which refuses to run anywhere but `develop`.
+`temp template apply` (and `temp new`) finishes by running `git init`, staging what it wrote, and
+`git flow init -d --preset=classic`, so a new project starts on `develop` with `main` beside it,
+the `feature/`, `release/` and `hotfix/` prefixes configured, and one commit holding the generated
+files. The recipes assume this: `make release` runs `git-rel`, which refuses to run anywhere but
+`develop`.
 
 Staging is not a nicety. A flake only sees files git knows about, so a repository where nothing is
 tracked answers `nix develop` with `Path 'flake.nix' ... is not tracked by Git` — and `.env.lua`
@@ -142,7 +150,7 @@ Three cases leave it alone, each saying so on the last line of the apply:
 
 ### Where the version lives
 
-There is no version file of desk's own. Each generated project keeps its version where its own
+There is no version file of `temp`'s own. Each generated project keeps its version where its own
 language already keeps it, which is also where [`veri`](https://github.com/bresilla) — the bumper
 behind `make release` — looks for it:
 
@@ -220,22 +228,23 @@ Zig is not offered as a C or C++ flavour. It compiles both perfectly well, but i
 assumes zig-as-compiler and does not drive a host gcc or clang, which is the choice these templates
 exist to give. Zig remains the build system for Zig.
 
+## Placeholders and layering
+
 Template placeholders are replaced in both file contents and file names, so
-`{{snake_name}}.nimble` becomes `my_nim_tool.nimble`. The set is `{{PROJECT_NAME}}`,
+`{{snake_name}}.nimble` becomes `my_nim_tool.nimble`. The built-in set is `{{PROJECT_NAME}}`,
 `{{project_name}}`, `{{PROJECT-NAME}}`, `{{project-name}}`, `{{NAME}}`, `{{name}}`,
 `{{kebab_name}}`, `{{snake_name}}`, `{{PascalName}}` and `{{Snake_name}}` — the last two for
 languages whose identifiers must start with a capital: `DemoThing` for a Haskell module,
 `Demo_thing` for an OCaml one. `{{year}}` is the year the project was generated, for the copyright
 line in `LICENSE`.
 
-Templates live on disk, not inside the binary — see [Configuration](./config.md)
-for the roots that are searched and how to add your own.
+Templates live on disk, not inside the binary — see [Configuration](./config.md) for the roots that
+are searched and how to add or override your own.
 
-Every template shares one common base for files like `.env.lua`, `flake.nix`,
-`README.md`, `LICENSE`, and `.gitignore`; each language directory overlays its
-own source, build, test, and workflow files. Python adds a shared Python base
-plus one selected environment flavour overlay.
+Every template shares one common base for files like `.env.lua`, `flake.nix`, `README.md`,
+`LICENSE`, and `.gitignore`; each language directory overlays its own source, build, test, and
+workflow files. Python adds a shared Python base plus one selected environment flavour overlay.
 
-A generated project is driven by `.make.lua` and `.env.lua` rather than a
-Makefile and an `.envrc`, so the same `make build` / `make test` / `make verify`
-recipes work in every language desk generates.
+A generated project is driven by `.make.lua` and `.env.lua` rather than a Makefile and an `.envrc`,
+so the same `make build` / `make test` / `make verify` recipes work in every language `temp`
+generates.

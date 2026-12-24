@@ -1,4 +1,4 @@
-local desk = require("desk")
+local temp = require("temp")
 
 -- This template is a logical unit, not just a pile of files. What it generates assumes the flake's
 -- dev shell: `.env.lua` brings it up and `.make.lua` runs the toolchain it provides.
@@ -12,20 +12,20 @@ local desk = require("desk")
 -- a project without the flake is a project with a broken directory environment. The files are a
 -- set, and warning is the honest answer where dropping one would not be.
 
-desk.on.check(function(ctx)
-  if desk.sys.has("nix") then
+temp.on.check(function(ctx)
+  if temp.sys.has("nix") then
     return
   end
-  desk.warn("nix is not installed, so the flake dev shell and .env.lua will not work here")
+  temp.warn("nix is not installed, so the flake dev shell and .env.lua will not work here")
 
   local missing = {}
   for _, tool in ipairs({ "dub", "ldc2" }) do
-    if not desk.sys.has(tool) then
+    if not temp.sys.has(tool) then
       missing[#missing + 1] = tool
     end
   end
   if #missing > 0 then
-    desk.warn("  and these are not on $PATH either: " .. table.concat(missing, ", "))
-    desk.warn("  `make build` will not work until one of those is fixed")
+    temp.warn("  and these are not on $PATH either: " .. table.concat(missing, ", "))
+    temp.warn("  `make build` will not work until one of those is fixed")
   end
 end)
