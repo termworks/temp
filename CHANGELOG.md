@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.17.0] - 2026-12-24
+
+### <!-- 0 -->⛰️  Features
+
+- Add audit, diff, collect, project
+
 ## [0.16.0] - 2026-12-24
 
 ### <!-- 0 -->⛰️  Features
