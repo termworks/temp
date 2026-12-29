@@ -4,10 +4,10 @@ local temp = require("temp")
 -- so the dev shell builds one from the published tarball. The version and hash below are a pin --
 -- `make toolchain` moves them to the newest nightly.
 temp.template("carbon", {
-  description = "Carbon CLI app with .make.lua, flake.nix, tests, and release hooks",
+  description = "Carbon library (--lib) or CLI (--bin) with .make.lua, flake.nix, tests, and release hooks",
   language = "carbon",
-  framework = "cli",
-  tags = { "builtin", "carbon", "cli" },
+  framework = "library",
+  tags = { "builtin", "carbon", "library", "cli" },
   environment = "The dev shell builds a pinned Carbon nightly toolchain from upstream's release " ..
                 "tarball; `make toolchain` moves the pin to the newest one.",
   nix_packages = [[

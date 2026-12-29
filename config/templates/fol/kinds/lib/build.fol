@@ -19,13 +19,6 @@ pro[] build(): non = {
         target = target,
         optimize = optimize,
     });
-    var app = graph.add_exe({
-        name = "{{kebab_name}}",
-        root = "cmd/main.fol",
-        fol_model = "memo",
-        target = target,
-        optimize = optimize,
-    });
     var tests = graph.add_test({
         name = "{{kebab_name}}-test",
         root = "test/main.fol",
@@ -36,7 +29,5 @@ pro[] build(): non = {
     build.export_module({ name = "root", module = root });
     build.export_artifact({ name = "{{kebab_name}}", artifact = lib });
     graph.install(lib);
-    graph.install(app);
-    graph.add_run(app);
     return;
 };

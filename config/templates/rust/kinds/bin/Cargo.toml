@@ -1,0 +1,19 @@
+[package]
+name = "{{kebab_name}}"
+version = "0.1.0"
+edition = "2024"
+description = "{{PROJECT_NAME}}"
+license = "MIT"
+readme = "README.md"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "{{kebab_name}}"
+path = "src/main.rs"
+
+[dependencies]
+
+[dev-dependencies]

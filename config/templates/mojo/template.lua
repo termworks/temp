@@ -5,10 +5,10 @@ local temp = require("temp")
 -- whatever conda.modular.com serves today. `mblack` is the formatter, a separate package that
 -- `mojo format` expects to find inside the compiler's own bin directory.
 temp.template("mojo", {
-  description = "Mojo CLI app with .make.lua, flake.nix, tests, and release hooks",
+  description = "Mojo library (--lib) or CLI (--bin) with .make.lua, flake.nix, tests, and release hooks",
   language = "mojo",
-  framework = "cli",
-  tags = { "builtin", "mojo", "cli" },
+  framework = "library",
+  tags = { "builtin", "mojo", "library", "cli" },
   environment = "The dev shell unpacks a pinned Mojo compiler and its formatter from Modular's " ..
                 "conda channel; Mojo is published under the Modular Community License rather " ..
                 "than an open one.",

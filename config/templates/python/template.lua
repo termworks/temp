@@ -4,10 +4,10 @@ local temp = require("temp")
 -- environment, and each brings its own Nix packages and its own note about what `make setup` does.
 -- This used to be a `case` in Nim reached by comparing the template's name to "python".
 temp.template("python", {
-  description = "Python app with a pure Nix default and optional uv, pixi, or micromamba environments",
+  description = "Python library (--lib) or CLI (--bin) with pure Nix default and optional uv, pixi, or micromamba",
   language = "python",
-  framework = "cli",
-  tags = { "builtin", "python", "cli" },
+  framework = "library",
+  tags = { "builtin", "python", "library", "cli" },
   default_flavour = "nix",
 
   nix_packages = [[

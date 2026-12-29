@@ -7,10 +7,10 @@ local temp = require("temp")
 -- zig-as-compiler, and driving a host gcc or clang toolchain is not something it does -- which is
 -- the whole point of offering a choice of compiler. Zig stays the build system for Zig.
 temp.template("cpp", {
-  description = "C++ library starter with xmake or CMake, flake.nix, tests, and release hooks",
+  description = "C++ library (--lib) or binary (--bin) with xmake or CMake, flake.nix, tests, and release hooks",
   language = "cpp",
   framework = "library",
-  tags = { "builtin", "cpp", "library" },
+  tags = { "builtin", "cpp", "library", "cli" },
   default_flavour = "xmake",
 
   flavours = {

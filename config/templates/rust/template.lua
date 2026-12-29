@@ -1,10 +1,10 @@
 local temp = require("temp")
 
 temp.template("rust", {
-  description = "Rust library starter with Cargo, .make.lua, flake.nix, tests, and release hooks",
+  description = "Rust library (--lib) or CLI (--bin) with Cargo, .make.lua, flake.nix, tests, and release hooks",
   language = "rust",
   framework = "library",
-  tags = { "builtin", "rust", "library" },
+  tags = { "builtin", "rust", "library", "cli" },
   nix_packages = [[
             pkgs.rustc
             pkgs.cargo

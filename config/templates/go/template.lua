@@ -1,10 +1,10 @@
 local temp = require("temp")
 
 temp.template("go", {
-  description = "Go CLI app with .make.lua, flake.nix, tests, and release hooks",
+  description = "Go library (--lib) or CLI (--bin) with .make.lua, flake.nix, tests, and release hooks",
   language = "go",
-  framework = "cli",
-  tags = { "builtin", "go", "cli" },
+  framework = "library",
+  tags = { "builtin", "go", "library", "cli" },
   nix_packages = [[
             pkgs.go
             pkgs.gopls

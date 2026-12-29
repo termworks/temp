@@ -3,10 +3,10 @@ local temp = require("temp")
 -- Vala compiles through C: valac emits C, and a C compiler turns that into a native binary. Meson
 -- is what drives both, so it is the build system and there is no flavour to choose.
 temp.template("vala", {
-  description = "Vala CLI app with meson, .make.lua, flake.nix, tests, and release hooks",
+  description = "Vala library (--lib) or CLI (--bin) with meson, .make.lua, flake.nix, tests, and release hooks",
   language = "vala",
-  framework = "cli",
-  tags = { "builtin", "vala", "cli" },
+  framework = "library",
+  tags = { "builtin", "vala", "library", "cli" },
   nix_packages = [[
             pkgs.vala
             pkgs.meson

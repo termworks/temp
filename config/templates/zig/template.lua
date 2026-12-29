@@ -1,10 +1,10 @@
 local temp = require("temp")
 
 temp.template("zig", {
-  description = "Zig CLI app with build.zig, .make.lua, flake.nix, and release hooks",
+  description = "Zig library (--lib) or CLI (--bin) with build.zig, .make.lua, flake.nix, and release hooks",
   language = "zig",
-  framework = "cli",
-  tags = { "builtin", "zig", "cli" },
+  framework = "library",
+  tags = { "builtin", "zig", "library", "cli" },
   nix_packages = [[
             pkgs.zig
             pkgs.zls]],

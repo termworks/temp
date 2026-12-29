@@ -4,10 +4,10 @@ local temp = require("temp")
 -- `crystal` is the compiler and the build tool, and `shards` resolves dependencies, so there is no
 -- build-system flavour to choose.
 temp.template("crystal", {
-  description = "Crystal CLI app with shards, .make.lua, flake.nix, specs, and release hooks",
+  description = "Crystal library (--lib) or CLI (--bin) with shards, .make.lua, flake.nix, specs, and release hooks",
   language = "crystal",
-  framework = "cli",
-  tags = { "builtin", "crystal", "cli" },
+  framework = "library",
+  tags = { "builtin", "crystal", "library", "cli" },
   nix_packages = [[
             pkgs.crystal
             pkgs.shards]],

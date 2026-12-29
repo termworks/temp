@@ -4,10 +4,10 @@ local temp = require("temp")
 -- dmd and gdc all build the same dub project, and `make build --compiler dmd` switches it, the way
 -- `--toolchain` does for C and C++.
 temp.template("d", {
-  description = "D CLI app with dub, .make.lua, flake.nix, tests, and release hooks",
+  description = "D library (--lib) or CLI (--bin) with dub, .make.lua, flake.nix, tests, and release hooks",
   language = "d",
-  framework = "cli",
-  tags = { "builtin", "d", "cli" },
+  framework = "library",
+  tags = { "builtin", "d", "library", "cli" },
   nix_packages = [[
             pkgs.dub
             pkgs.ldc

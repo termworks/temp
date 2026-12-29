@@ -1,10 +1,10 @@
 local temp = require("temp")
 
 temp.template("nim", {
-  description = "Nim CLI app with nimble, .make.lua, flake.nix, tests, and release hooks",
+  description = "Nim library (--lib) or CLI (--bin) with nimble, .make.lua, flake.nix, tests, and release hooks",
   language = "nim",
-  framework = "cli",
-  tags = { "builtin", "nim", "cli" },
+  framework = "library",
+  tags = { "builtin", "nim", "library", "cli" },
   nix_packages = [[
             pkgs.nim
             pkgs.nimble
