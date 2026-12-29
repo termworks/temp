@@ -154,6 +154,8 @@ Usage: temp config [show | path | check | init [--force] | edit]
           getEnv("EDITOR", "vi"))),
       ("default flavour", if cfg.defaultFlavour.len >
           0: cfg.defaultFlavour else: "(template default)"),
+      ("default kind", if cfg.defaultKind.len >
+          0: cfg.defaultKind else: "lib"),
     ])
   else:
     die("Unknown config subcommand: " & sub, 2)

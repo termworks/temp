@@ -62,6 +62,7 @@ type
     codeRoot*: string
     editor*: string
     defaultFlavour*: string
+    defaultKind*: string
     store*: StoreConfig
     skillTargets*: seq[string]
     skillTargetSpecs*: seq[SkillTargetSpec]
@@ -163,6 +164,7 @@ proc readAppConfig(L: LuaState; cfg: var AppConfig) =
     cfg.codeRoot = expandTilde(rawCodeRoot)
   cfg.editor = fieldStr(L, tempIdx, "editor", "")
   cfg.defaultFlavour = fieldStr(L, tempIdx, "default_flavour", "")
+  cfg.defaultKind = fieldStr(L, tempIdx, "default_kind", "").strip().toLowerAscii()
 
   discard lua_getfield(L, tempIdx, "store")
   if lua_type(L, -1) == LuaTTable:

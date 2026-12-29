@@ -60,11 +60,13 @@ $TEMP_DATA/templates                 (store templates, wins)
 
 Any template registered directly in `~/.config/temp/init.lua` takes precedence over manifest files.
 
-### `common/` layers
+### `common/` & `kinds/` layers
 
-A template is assembled by stacking `common/` → the template's own files → its flavour, each layer
-overwriting the last. Every searched root's `common/` applies in search order, so overriding a
-single shared file like `flake.nix` only requires placing that one file under `common/`.
+A template is assembled by stacking:
+`common/` → `base/` (or root) → `kinds/<lib|bin>/` → `flavours/<flavour>/` → optional `flavours/<flavour>/<lib|bin>/`,
+each layer overwriting the last. `--lib` is the default project kind; pass `--bin` for a binary/CLI
+project. Flavours are strictly for environment managers or build systems (`xmake`/`cmake`,
+`nix`/`uv`/`pixi`/`micromamba`) and work orthogonally with `--lib` and `--bin`.
 
 ## Declaring a template
 
@@ -109,6 +111,7 @@ local temp = require("temp")
 -- Core preferences (env vars and CLI flags still override when set)
 temp.code_root = "~/code"
 temp.editor = "hx"
+temp.default_kind = "lib" -- "lib" (default) | "bin"
 temp.default_flavour = "nix"
 temp.store = {
   repo = "bresilla/temp", -- GitHub shorthand, HTTPS, SSH, or local git repo

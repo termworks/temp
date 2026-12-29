@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.18.1] - 2026-12-29
+
+### <!-- 0 -->⛰️  Features
+
+- Add --lib/--bin kind layering
+
 ## [0.18.0] - 2026-12-29
 
 ### <!-- 0 -->⛰️  Features

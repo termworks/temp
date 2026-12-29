@@ -237,7 +237,38 @@ proc capitalizeFirst(value: string): string =
   result = value
   result[0] = result[0].toUpperAscii()
 
-proc specPlaceholders(spec: TemplateSpec; flavour: string): seq[(string, string)] =
+proc resolveKind*(requested: string; fallback = ""): string =
+  if requested.len > 0:
+    let k = requested.strip().toLowerAscii()
+    if k notin ["lib", "bin"]:
+      raise newException(ValueError, "Unknown project kind '" & requested &
+          "' (use --lib or --bin)")
+    return k
+  let fb = fallback.strip().toLowerAscii()
+  if fb in ["lib", "bin"]:
+    return fb
+  "lib"
+
+proc kindNames*(spec: TemplateSpec): seq[string] =
+  let tdir = templatePath(spec)
+  for k in ["lib", "bin"]:
+    if dirExists(tdir / "kinds" / k):
+      result.add(k)
+
+proc kindSummary*(spec: TemplateSpec): string =
+  let ks = kindNames(spec)
+  if ks.len == 0:
+    return "lib (default), bin"
+  var labels: seq[string]
+  for k in ks:
+    if k == "lib":
+      labels.add("lib (default)")
+    else:
+      labels.add(k)
+  labels.join(", ")
+
+proc specPlaceholders(spec: TemplateSpec; flavour,
+    kind: string): seq[(string, string)] =
   let langTitle =
     if spec.language.len > 0: spec.language[0].toUpperAscii() &
         spec.language.substr(1)
@@ -254,6 +285,7 @@ proc specPlaceholders(spec: TemplateSpec; flavour: string): seq[(string, string)
     ("{{builtin_language_title}}", langTitle),
     ("{{builtin_nix_packages}}", nixPkgs),
     ("{{builtin_flavour}}", flavour),
+    ("{{builtin_kind}}", kind),
     ("{{builtin_environment_description}}", envDesc),
   ]
 
@@ -380,7 +412,8 @@ proc renderText(content: string; pairs: seq[(string, string)]): string =
   for pair in pairs:
     result = result.replace(pair[0], pair[1])
 
-proc copyLayer(srcDir, dstDir: string; pairs: seq[(string, string)]) =
+proc copyLayer(srcDir, dstDir: string; pairs: seq[(string, string)];
+    skipTopDirs: openArray[string] = []) =
   if not dirExists(srcDir):
     return
   for path in walkDirRec(srcDir, yieldFilter = {pcFile, pcLinkToFile,
@@ -388,6 +421,10 @@ proc copyLayer(srcDir, dstDir: string; pairs: seq[(string, string)]) =
     let rel = relativePath(path, srcDir, '/')
     if rel in [ManifestName, LogicName]:
       continue
+    if skipTopDirs.len > 0:
+      let top = rel.split('/')[0]
+      if top in skipTopDirs:
+        continue
     let dst = dstDir / rel
     createDir(parentDir(dst))
     if symlinkExists(dst) or fileExists(dst):
@@ -401,18 +438,23 @@ proc copyLayer(srcDir, dstDir: string; pairs: seq[(string, string)]) =
       else:
         writeFile(dst, renderText(raw, pairs))
 
-proc buildLayers(spec: TemplateSpec; flavour: string; roots: seq[string];
+proc buildLayers(spec: TemplateSpec; flavour, kind: string; roots: seq[string];
     stageDir: string) =
-  let pairs = specPlaceholders(spec, flavour)
+  let pairs = specPlaceholders(spec, flavour, kind)
   for r in roots:
     if dirExists(r / "common"):
       copyLayer(r / "common", stageDir, pairs)
   let tdir = templatePath(spec)
-  let baseDir = if spec.flavours.len > 0 and dirExists(tdir / "base"): tdir /
-      "base" else: tdir
-  copyLayer(baseDir, stageDir, pairs)
+  if dirExists(tdir / "base"):
+    copyLayer(tdir / "base", stageDir, pairs)
+  else:
+    copyLayer(tdir, stageDir, pairs, ["kinds", "flavours"])
+  if kind.len > 0 and dirExists(tdir / "kinds" / kind):
+    copyLayer(tdir / "kinds" / kind, stageDir, pairs)
   if flavour.len > 0 and dirExists(tdir / "flavours" / flavour):
-    copyLayer(tdir / "flavours" / flavour, stageDir, pairs)
+    copyLayer(tdir / "flavours" / flavour, stageDir, pairs, ["lib", "bin"])
+    if kind.len > 0 and dirExists(tdir / "flavours" / flavour / kind):
+      copyLayer(tdir / "flavours" / flavour / kind, stageDir, pairs)
 
 proc setupRepository*(path: string): RepoSetup =
   proc runIn(cmd: string; args: seq[string]): tuple[ok: bool; output: string] =
@@ -450,8 +492,8 @@ proc setupRepository*(path: string): RepoSetup =
 proc applyTemplate*(templateName, targetPath: string; projectName = "";
     requestedFlavour = ""; dryRun = false; force = false;
     skipExisting = false; allowSymlinks = false; noGit = false;
-    root = ""): tuple[plan: TemplateApplyPlan; repo: RepoSetup;
-    effectiveName, flavour: string] =
+    root = ""; requestedKind = ""): tuple[plan: TemplateApplyPlan;
+    repo: RepoSetup; effectiveName, flavour, kind: string] =
   let roots = templateRoots(root)
   var vm = openTemplateVm(roots)
   defer: vm.close()
@@ -467,6 +509,7 @@ proc applyTemplate*(templateName, targetPath: string; projectName = "";
     raise newException(ValueError, "Template '" & templateName & "' not found")
 
   let flavour = resolveFlavour(spec, requestedFlavour, appConfig().defaultFlavour)
+  let kind = resolveKind(requestedKind, appConfig().defaultKind)
   let effName =
     if projectName.len > 0: projectName
     elif dirExists(targetPath) or fileExists(targetPath):
@@ -481,6 +524,7 @@ proc applyTemplate*(templateName, targetPath: string; projectName = "";
     ("name", effName),
     ("template", spec.name),
     ("flavour", flavour),
+    ("kind", kind),
     ("target", targetPath),
     ("path", targetPath),
     ("language", spec.language),
@@ -498,7 +542,7 @@ proc applyTemplate*(templateName, targetPath: string; projectName = "";
   if dirExists(stage): removeDir(stage)
   createDir(stage)
   defer: removeDir(stage)
-  buildLayers(spec, flavour, roots, stage)
+  buildLayers(spec, flavour, kind, roots, stage)
 
   var plan = TemplateApplyPlan()
   var filesToCopy: seq[(string, string)]
@@ -509,7 +553,8 @@ proc applyTemplate*(templateName, targetPath: string; projectName = "";
     let rel = renderText(rawRel, pairs)
     let fileCtx = [
       ("rel", rel), ("file", rel), ("name", effName), ("template", spec.name),
-      ("flavour", flavour), ("target", targetPath), ("path", targetPath),
+      ("flavour", flavour), ("kind", kind), ("target", targetPath),
+      ("path", targetPath),
     ]
     if not fileAllowed(vm.L, spec.name, fileCtx):
       plan.skippedFiles.add(rel)
@@ -533,6 +578,7 @@ proc applyTemplate*(templateName, targetPath: string; projectName = "";
   result.plan = plan
   result.effectiveName = effName
   result.flavour = flavour
+  result.kind = kind
   if dryRun:
     return
 
