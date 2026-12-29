@@ -15,6 +15,7 @@ import ../core/cliargs
 import ../core/config
 import ../core/fs
 import ../core/paths
+import ../core/store_git
 import ../core/ui
 import ../templates/templates
 import ./actions
@@ -122,27 +123,46 @@ proc openReader(m: TempApp; title: string; lines: seq[string]; editPath = "";
   m.mode = modeOverlay
 
 proc openSyncMenu(m: TempApp) =
+  let isGit = store_git.isGitRepo(m.data.dataDir)
   let hasKnot = findExe("knot").len > 0
   let sub =
-    if hasKnot: "Runs `knot sync temp` asynchronously over QUIC pipes"
-    else: "Warning: `knot` was not found on PATH"
+    if isGit: "Git store sync (`temp store pull|push|status`) and knot QUIC pipes"
+    elif hasKnot: "Runs `knot sync temp` asynchronously over QUIC pipes"
+    else: "Connect a git repo (`temp store init --from <repo>`) or install `knot`"
+  var entries: seq[MenuEntry]
+  var n = 1
+  if isGit:
+    entries.add(MenuEntry(key: $n, id: "git-pull", title: "Git Pull & Apply",
+        subtitle: "temp store pull — pull remote changes and relink skills/agents/rules"))
+    inc n
+    entries.add(MenuEntry(key: $n, id: "git-push", title: "Git Push",
+        subtitle: "temp store push — commit and push local store changes to origin"))
+    inc n
+    entries.add(MenuEntry(key: $n, id: "git-status", title: "Git Store Status",
+        subtitle: "temp store status — inspect branch, ahead/behind, and dirty files"))
+    inc n
+  entries.add(MenuEntry(key: $n, id: "both", title: "Knot: Sync all scopes",
+      subtitle: "knot sync temp — bidirectional sync across templates, agents, skills, rules"))
+  inc n
+  entries.add(MenuEntry(key: $n, id: "dry-run", title: "Knot: Dry-run preview",
+      subtitle: "knot sync temp --dry-run — preview pending changes without modifying files"))
+  inc n
+  entries.add(MenuEntry(key: $n, id: "pull", title: "Knot: Pull from peers",
+      subtitle: "knot sync temp --pull — fetch newer files from online peers"))
+  inc n
+  entries.add(MenuEntry(key: $n, id: "push", title: "Knot: Push to peers",
+      subtitle: "knot sync temp --push — send local changes to online peers"))
+  inc n
+  entries.add(MenuEntry(key: $n, id: "scope",
+      title: "Knot: Sync specific scope…",
+
+subtitle: "Filter by scope (templates, agents, skills, rules)"))
   m.menu = MenuState(
     kind: menuSync,
-    title: "Sync temp (knot)",
+    title: "Sync temp store",
     subtitle: sub,
     cursor: 0,
-    entries: @[
-      MenuEntry(key: "1", id: "both", title: "Sync all scopes",
-          subtitle: "knot sync temp — bidirectional sync across templates, agents, skills, rules"),
-      MenuEntry(key: "2", id: "dry-run", title: "Dry-run preview",
-          subtitle: "knot sync temp --dry-run — preview pending changes without modifying files"),
-      MenuEntry(key: "3", id: "pull", title: "Pull from peers",
-          subtitle: "knot sync temp --pull — fetch newer files from online peers"),
-      MenuEntry(key: "4", id: "push", title: "Push to peers",
-          subtitle: "knot sync temp --push — send local changes to online peers"),
-      MenuEntry(key: "5", id: "scope", title: "Sync specific scope…",
-          subtitle: "Filter by scope (templates, agents, skills, rules)"),
-    ],
+    entries: entries,
   )
   m.mode = modeMenu
 
@@ -459,6 +479,11 @@ proc submitForm(m: TempApp): Cmd =
 proc runSyncChoice(m: TempApp; choiceId: string): Cmd =
   m.mode = modeMain
   m.menu = MenuState()
+  if choiceId in ["git-pull", "git-push", "git-status"]:
+    let showModal = (choiceId == "git-status")
+    return Batch(m.flash("running " & choiceId & "…"),
+        m.startWorker(storeGitCmd(choiceId, m.data.dataDir,
+            showModal = showModal)))
   if choiceId == "scope":
     let defScope =
       case m.pillar

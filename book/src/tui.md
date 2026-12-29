@@ -61,7 +61,7 @@ pops back up.
 | `p` | Apply agents, link skills, and write global rules locally |
 | `A` | Apply the selected template to a target directory |
 | `B` | Seed bundled templates, starter agents, and starter skills into the store |
-| `S` | Open the `knot` sync menu (`knot sync temp`: all scopes, dry-run, pull, push, or specific scope) |
+| `S` | Open the sync menu (`temp store pull|push|status` for git-backed stores + `knot` QUIC pipe sync) |
 | `/` | Live filter the current list |
 | `F` / `Ctrl-F` | Global full-text search across templates, agents, skills, and rules (`Enter` jumps, `Ctrl-E` edits) |
 | `C` | Edit `~/.config/temp/init.lua` in `$EDITOR` (reloads config on exit) |

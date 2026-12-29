@@ -2,6 +2,7 @@
 
 import std/[os, strutils]
 
+import ../core/config
 import ../core/meta
 import ../core/ui
 import ./agent_cmd
@@ -12,6 +13,8 @@ import ./template_cmd
 
 proc dispatchCommand*(command: string; argsIn: seq[string]) =
   var args = argsIn
+  if command notin ["config", "cfg", "help", "completions", "completion"]:
+    discard appConfig()
   case command
   of "template", "t", "tpl", "templates":
     handleTemplateSub(args)
@@ -29,6 +32,8 @@ proc dispatchCommand*(command: string; argsIn: seq[string]) =
     handleSearch(args)
   of "init":
     handleInit(args)
+  of "store", "st":
+    handleStore(args)
   of "config", "cfg":
     handleConfig(args)
   of "doctor":

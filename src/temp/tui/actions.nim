@@ -4,6 +4,7 @@ import std/[os, osproc, strutils, times]
 
 import boba
 
+import ../agents/apply as agentApply
 import ../agents/render as agentRender
 import ../agents/rules as agentRules
 import ../agents/skills as agentSkills
@@ -12,6 +13,7 @@ import ../core/config
 import ../core/fs
 import ../core/lua/hostapi
 import ../core/paths
+import ../core/store_git
 import ../templates/templates
 import ./model
 
@@ -129,6 +131,61 @@ proc syncCmd*(mode, scope: string; showModal = false): Cmd =
           0: "already up to date" else: "knot exited with status " & $code),
       showModal: modal or code != 0,
     )
+
+proc storeGitCmd*(action: string; root: string; showModal = false): Cmd =
+  let act = action
+  let r = root
+  let modal = showModal
+  proc (): Msg {.gcsafe.} =
+    try:
+      var lbl = ""
+      var output = ""
+      {.cast(gcsafe).}:
+        case act
+        of "git-pull":
+          lbl = "store pull"
+          let res = storePull(root = r)
+          let rep = agentApply.applyAll(false, res.root)
+          let head = if res.changed: "Pulled " & res.branch & " @ " &
+              (if res.afterRev.len >= 7: res.afterRev[0 ..
+                  6] else: res.afterRev)
+            else: "Already up to date (" & res.branch & ")"
+          output = head & "\nApplied: " & $rep.agentsWritten & " agent(s), " &
+              $rep.skillsLinked & " skill link(s), " & $rep.rulesWritten.len &
+              " rule file(s)"
+        of "git-push":
+          lbl = "store push"
+          let res = storePush(root = r)
+          if res.nothingToCommit:
+            output = "Store already clean and pushed (" & res.branch & ")"
+          else:
+            let sha = if res.commitSha.len >= 7: res.commitSha[0 ..
+                6] else: res.commitSha
+            output = "Pushed " & res.branch & " @ " & sha & " (" &
+                $res.files.len & " file(s))\n" & res.commitMsg
+        else:
+          lbl = "store status"
+          let st = storeStatus(r)
+          if not st.isGit:
+            output = "Store at " & st.root & " is not a git repository.\nRun `temp store init --from <owner/repo>`."
+          else:
+            var lines = @[
+              "branch: " & st.branch,
+              "remote: " & (if st.remote.len > 0: st.remote else: "(none)"),
+              "ahead/behind: +" & $st.ahead & "/-" & $st.behind,
+            ]
+            let dirty = st.staged.len + st.modified.len + st.untracked.len
+            if dirty == 0:
+              lines.add("working tree: clean")
+            else:
+              lines.add("changes: " & $dirty)
+              for f in st.staged: lines.add("  A " & f)
+              for f in st.modified: lines.add("  M " & f)
+              for f in st.untracked: lines.add("  ? " & f)
+            output = lines.join("\n")
+      SyncDoneMsg(ok: true, label: lbl, output: output, showModal: modal)
+    except CatchableError as e:
+      SyncDoneMsg(ok: false, label: act, output: e.msg, showModal: true)
 
 proc skillDiscoverCmd*(sourceRaw: string): Cmd =
   let raw = sourceRaw.strip()

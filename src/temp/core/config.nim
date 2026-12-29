@@ -50,12 +50,19 @@ type
     blockLevel*: string
     ignoreRules*: seq[string]
 
+  StoreConfig* = object
+    repo*: string
+    branch*: string
+    dir*: string
+    autoApply*: bool
+
   AppConfig* = object
     loaded*: bool
     configPath*: string
     codeRoot*: string
     editor*: string
     defaultFlavour*: string
+    store*: StoreConfig
     skillTargets*: seq[string]
     skillTargetSpecs*: seq[SkillTargetSpec]
     skillAudit*: SkillAuditConfig
@@ -157,6 +164,17 @@ proc readAppConfig(L: LuaState; cfg: var AppConfig) =
   cfg.editor = fieldStr(L, tempIdx, "editor", "")
   cfg.defaultFlavour = fieldStr(L, tempIdx, "default_flavour", "")
 
+  discard lua_getfield(L, tempIdx, "store")
+  if lua_type(L, -1) == LuaTTable:
+    let storeIdx = lua_gettop(L)
+    cfg.store.repo = fieldStr(L, storeIdx, "repo", "").strip()
+    cfg.store.branch = fieldStr(L, storeIdx, "branch", "").strip()
+    let rawDir = fieldStr(L, storeIdx, "dir", "").strip()
+    if rawDir.len > 0:
+      cfg.store.dir = expandTilde(rawDir)
+    cfg.store.autoApply = fieldBool(L, storeIdx, "auto_apply", true)
+  lua_pop(L, 1)
+
   discard lua_getfield(L, tempIdx, "skills")
   if lua_type(L, -1) == LuaTTable:
     let skillsIdx = lua_gettop(L)
@@ -215,6 +233,7 @@ proc initSharedVm() =
 
   cachedConfig = AppConfig(
     loaded: true,
+    store: StoreConfig(autoApply: true),
     skillAudit: SkillAuditConfig(blockLevel: "critical"),
     uiColors: initTable[string, string](),
     tuiColors: initTable[string, string](),
@@ -235,6 +254,7 @@ proc initSharedVm() =
         quit(1)
 
   readAppConfig(sharedVm.L, cachedConfig)
+  setConfiguredDataRoot(cachedConfig.store.dir)
   inc vmGen
   vmReady = true
 
@@ -246,6 +266,7 @@ proc reloadAppConfig*() =
     if vmReady:
       sharedVm.close()
       vmReady = false
+    setConfiguredDataRoot("")
     initSharedVm()
 
 proc appConfig*(): AppConfig =
