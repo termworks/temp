@@ -30,6 +30,7 @@ function temp.template(name, spec)
   end
 end
 
+temp.store = {}
 temp.skills = {
   audit = {},
   hubs = {},

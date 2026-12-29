@@ -78,7 +78,18 @@ local function need(tool, why)
 end
 
 local function fol_sources()
-  local found = oslo.run{ "find", "build.fol", "src", "test", "-type", "f", "-name", "*.fol", capture = true }
+  local cmd = { "find", "build.fol" }
+  for _, dir in ipairs({ "src", "cmd", "examples", "test" }) do
+    if oslo.fs.stat(dir .. "/") then
+      cmd[#cmd + 1] = dir
+    end
+  end
+  cmd[#cmd + 1] = "-type"
+  cmd[#cmd + 1] = "f"
+  cmd[#cmd + 1] = "-name"
+  cmd[#cmd + 1] = "*.fol"
+  cmd.capture = true
+  local found = oslo.run(cmd)
   local files = {}
   for path in (found.out or ""):gmatch("[^\n]+") do
     files[#files + 1] = path

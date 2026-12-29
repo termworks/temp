@@ -1,0 +1,17 @@
+use std: pkg = {"std"};
+use {{snake_name}}: loc = {"../src"};
+
+pro[] main(): int = {
+    var count: int = std::os::arg_count();
+    if (count > 0) {
+        var arg: str = std::os::arg(0);
+        if (arg == "--version" or arg == "-V") {
+            std::io::echo_str("{{kebab_name}} " + {{snake_name}}::VERSION);
+            return 0;
+        };
+        std::io::echo_str({{snake_name}}::greeting(arg));
+        return 0;
+    };
+    std::io::echo_str({{snake_name}}::greeting("{{kebab_name}}"));
+    return 0;
+};

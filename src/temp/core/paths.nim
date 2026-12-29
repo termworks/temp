@@ -4,6 +4,28 @@ import std/[os, strutils]
 
 const SchemaVersion* = 3
 
+const DefaultStoreGitIgnore* = """.local/
+.DS_Store
+*.swp
+
+!templates/
+!templates/**
+!agents/
+!agents/**
+!skills/
+!skills/**
+!rules/
+!rules/**
+!temp.toml
+!README.md
+!.gitignore
+"""
+
+var configuredDataRoot = ""
+
+proc setConfiguredDataRoot*(path: string) =
+  configuredDataRoot = path.strip()
+
 proc configDir*(): string =
   let xdg = getEnv("XDG_CONFIG_HOME").strip()
   let base = if xdg.len > 0: xdg else: getHomeDir() / ".config"
@@ -14,8 +36,13 @@ proc configFile*(): string =
 
 proc dataRoot*(): string =
   let envData = getEnv("TEMP_DATA").strip()
+  var cfgRoot = ""
+  {.cast(gcsafe).}:
+    cfgRoot = configuredDataRoot
   if envData.len > 0:
     result = expandTilde(envData)
+  elif cfgRoot.len > 0:
+    result = expandTilde(cfgRoot)
   else:
     let xdg = getEnv("XDG_DATA_HOME").strip()
     let base = if xdg.len > 0: xdg else: getHomeDir() / ".local" / "share"
@@ -67,4 +94,4 @@ proc ensureStoreLayout*(root = ""): string =
     writeFile(marker, "schema_version = " & $SchemaVersion & "\n")
   let gi = result / ".gitignore"
   if not fileExists(gi):
-    writeFile(gi, ".local/\n")
+    writeFile(gi, DefaultStoreGitIgnore)

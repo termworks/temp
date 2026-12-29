@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0] - 2026-12-29
+
+### <!-- 0 -->⛰️  Features
+
+- Update fol with cli/lib flavours
+- Add git-backed store sync commands
+
 ## [0.17.0] - 2026-12-24
 
 ### <!-- 0 -->⛰️  Features

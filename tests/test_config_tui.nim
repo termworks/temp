@@ -166,7 +166,7 @@ end)
     check app.mode == modeMenu
     check app.menu.kind == menuSync
     let syncView = stripAnsi(Model(app).view().content)
-    check "Sync temp (knot)" in syncView
+    check "Sync temp store" in syncView
     check "Dry-run preview" in syncView
     discard sendKeys(app, ["esc"])
     check app.mode == modeMain

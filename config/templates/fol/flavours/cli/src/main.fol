@@ -1,0 +1,20 @@
+use std: pkg = {"std"};
+
+pro[] main(): int = {
+    var count: int = std::os::arg_count();
+    if (count > 0) {
+        var arg: str = std::os::arg(0);
+        if (arg == "--help" or arg == "-h") {
+            std::io::echo_str(app::help_text());
+            return 0;
+        };
+        if (arg == "--version" or arg == "-V") {
+            std::io::echo_str(app::version_text());
+            return 0;
+        };
+        std::io::echo_str("unknown command: " + arg);
+        return 2;
+    };
+    std::io::echo_str(app::help_text());
+    return 0;
+};

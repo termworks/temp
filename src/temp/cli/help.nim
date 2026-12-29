@@ -27,6 +27,7 @@ proc showHelp*() =
   echo commandLine("tui", "", "open the 4-tab terminal dashboard")
   echo commandLine("search", "find", "full-text search across templates, agents, skills, and rules")
   echo commandLine("sync", "", "sync temp store across peers via knot QUIC pipes")
+  echo commandLine("store", "st", "git-backed store operations (init, status, pull, push)")
   echo commandLine("init", "", "initialize the temp store (optional --seed)")
   echo commandLine("config", "cfg", "inspect, validate, scaffold, or edit ~/.config/temp/init.lua")
   echo commandLine("doctor", "", "check dependencies, store health, and coding tools")
@@ -55,6 +56,7 @@ proc commandReferenceMarkdown*(): string =
 - `temp tui` — 4-tab terminal dashboard
 - `temp search QUERY` — full-text search across templates, agents, skills, and rules
 - `temp sync` — peer-to-peer sync via `knot` QUIC pipes
+- `temp store init|status|pull|push` — git-backed store sync (GitHub / git remote)
 - `temp init [--seed]` — initialize store layout
 - `temp config [show|path|check|init|edit]` — manage `~/.config/temp/init.lua`
 - `temp doctor` — system diagnostics
@@ -78,7 +80,7 @@ proc handleCompletions*(argsIn: seq[string]) =
     echo "Usage: temp completions <bash|zsh|fish>"
     return
   rejectUnknownOptions(args)
-  let top = "template new agent skill rule search tui sync init config doctor backup restore completions help"
+  let top = "template new agent skill rule search tui sync store init config doctor backup restore completions help"
   case args[0].toLowerAscii()
   of "bash":
     echo """_temp_complete() {
@@ -93,6 +95,7 @@ proc handleCompletions*(argsIn: seq[string]) =
     agent|a) COMPREPLY=( $(compgen -W "list show new edit rm apply seed skill rule" -- "$cur") ) ;;
     skill|sk) COMPREPLY=( $(compgen -W "list show validate audit fix diff collect check prompt props hub export import new edit add-file rm install update link seed" -- "$cur") ) ;;
     rule|r) COMPREPLY=( $(compgen -W "show edit set apply list rm" -- "$cur") ) ;;
+    store|st) COMPREPLY=( $(compgen -W "init status pull push" -- "$cur") ) ;;
     config|cfg) COMPREPLY=( $(compgen -W "show path check init edit" -- "$cur") ) ;;
   esac
 }
@@ -110,6 +113,7 @@ _temp() {
     'search:full-text search across the store'
     'tui:4-tab terminal dashboard'
     'sync:sync store via knot'
+    'store:git-backed store operations (init, status, pull, push)'
     'init:initialize store'
     'config:manage init.lua'
     'doctor:system diagnostics'
@@ -127,6 +131,6 @@ complete -c temp -n "__fish_use_subcommand" -a "new" -d "Scaffold a directory fr
 complete -c temp -n "__fish_use_subcommand" -a "agent" -d "Agent profiles, skills, rules"
 complete -c temp -n "__fish_use_subcommand" -a "skill" -d "Reusable coding-agent skills"
 complete -c temp -n "__fish_use_subcommand" -a "rule" -d "Global and named AGENTS.md rules"
-complete -c temp -n "__fish_use_subcommand" -a "search tui sync init config doctor backup restore completions" """
+complete -c temp -n "__fish_use_subcommand" -a "search tui sync store init config doctor backup restore completions" """
   else:
     die("Unsupported shell: " & args[0] & " (use bash, zsh, or fish)", 2)

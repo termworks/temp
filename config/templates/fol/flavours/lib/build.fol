@@ -1,0 +1,42 @@
+pro[] build(): non = {
+    var build = .build();
+    build.meta({
+        name = "{{snake_name}}",
+        version = "0.1.0",
+        kind = "lib",
+        description = "{{PROJECT_NAME}} pure-FOL library",
+        license = "MIT",
+    });
+    build.add_dep({ alias = "std", source = "internal", target = "standard" });
+    var graph = build.graph();
+    var target = graph.standard_target();
+    var optimize = graph.standard_optimize();
+    var root = graph.add_module({ name = "root", root = "src/lib.fol" });
+    var lib = graph.add_static_lib({
+        name = "{{kebab_name}}",
+        root = "src/lib.fol",
+        fol_model = "memo",
+        target = target,
+        optimize = optimize,
+    });
+    var app = graph.add_exe({
+        name = "{{kebab_name}}",
+        root = "cmd/main.fol",
+        fol_model = "memo",
+        target = target,
+        optimize = optimize,
+    });
+    var tests = graph.add_test({
+        name = "{{kebab_name}}-test",
+        root = "test/main.fol",
+        fol_model = "memo",
+        target = target,
+        optimize = optimize,
+    });
+    build.export_module({ name = "root", module = root });
+    build.export_artifact({ name = "{{kebab_name}}", artifact = lib });
+    graph.install(lib);
+    graph.install(app);
+    graph.add_run(app);
+    return;
+};

@@ -2,9 +2,9 @@ name: tests
 
 on:
   push:
-    branches: [ "develop" ]
+    branches: [ "develop", "main" ]
   pull_request:
-    branches: [ "develop" ]
+    branches: [ "develop", "main" ]
 
 jobs:
   build:
@@ -14,7 +14,7 @@ jobs:
       - uses: DeterminateSystems/nix-installer-action@main
       - name: Verify
         run: |
-          nix develop --impure --command bash -c '
+          nix develop --accept-flake-config --command bash -c '
             set -euo pipefail
             fol code check
             fol code test

@@ -136,6 +136,23 @@ temp rule rm SCOPE             # remove rules for a scope
 - **Named rules** (`rules/<scope>/AGENTS.md`) let you keep reusable rule sets in the store for
   inspection, editing, full-text search (`temp search`), and peer syncing.
 
+## Git-backed store sync
+
+The unified store (`~/.local/share/temp`) can live directly in a GitHub repository containing
+`skills/`, `agents/`, `templates/`, and `rules/` while `.local/` stays gitignored:
+
+```sh
+temp store init --from owner/repo   # clone store + link skills & apply agents/rules
+temp store status                   # inspect branch, remote, ahead/behind, dirty files, target drift
+temp store pull                     # pull --rebase, audit incoming skills, and auto-relink
+temp store push [-m "msg"]          # stage store changes (never .local/), commit, and push
+temp store push --dry-run           # preview files and generated commit message
+```
+
+Because `skills/<name>/SKILL.md` matches the standard Agent Skills layout, the same repository
+can be consumed directly by `temp skill install owner/repo`, `npx skills add owner/repo`, and
+compatible tools.
+
 ## Peer-to-peer sync
 
 Use `temp sync` to synchronize `templates`, `agents`, `skills`, and `rules` across machines over
