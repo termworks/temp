@@ -235,6 +235,12 @@ default first.</p>
 temp.code_root = "~/code"
 temp.editor = "hx"
 temp.default_flavour = "nix"
+temp.store = {
+  repo = "bresilla/temp", -- GitHub shorthand, HTTPS, SSH, or local git repo
+  branch = "main",
+  -- dir = "~/.local/share/temp", -- optional override (TEMP_DATA still wins)
+  auto_apply = true,      -- auto-relink skills/agents/rules after `temp store init|pull`
+}
 
 temp.skills.targets = {
   "~/.claude/skills",

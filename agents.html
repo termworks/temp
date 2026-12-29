@@ -267,6 +267,18 @@ manages and leaves user-authored files untouched.</li>
 <li><strong>Named rules</strong> (<code>rules/&lt;scope&gt;/AGENTS.md</code>) let you keep reusable rule sets in the store for
 inspection, editing, full-text search (<code>temp search</code>), and peer syncing.</li>
 </ul>
+<h2 id="git-backed-store-sync"><a class="header" href="#git-backed-store-sync">Git-backed store sync</a></h2>
+<p>The unified store (<code>~/.local/share/temp</code>) can live directly in a GitHub repository containing
+<code>skills/</code>, <code>agents/</code>, <code>templates/</code>, and <code>rules/</code> while <code>.local/</code> stays gitignored:</p>
+<pre><code class="language-sh">temp store init --from owner/repo   # clone store + link skills &amp; apply agents/rules
+temp store status                   # inspect branch, remote, ahead/behind, dirty files, target drift
+temp store pull                     # pull --rebase, audit incoming skills, and auto-relink
+temp store push [-m "msg"]          # stage store changes (never .local/), commit, and push
+temp store push --dry-run           # preview files and generated commit message
+</code></pre>
+<p>Because <code>skills/&lt;name&gt;/SKILL.md</code> matches the standard Agent Skills layout, the same repository
+can be consumed directly by <code>temp skill install owner/repo</code>, <code>npx skills add owner/repo</code>, and
+compatible tools.</p>
 <h2 id="peer-to-peer-sync"><a class="header" href="#peer-to-peer-sync">Peer-to-peer sync</a></h2>
 <p>Use <code>temp sync</code> to synchronize <code>templates</code>, <code>agents</code>, <code>skills</code>, and <code>rules</code> across machines over
 <code>knot</code> QUIC pipes (<code>knot sync temp</code>):</p>

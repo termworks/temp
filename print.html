@@ -499,6 +499,18 @@ manages and leaves user-authored files untouched.</li>
 <li><strong>Named rules</strong> (<code>rules/&lt;scope&gt;/AGENTS.md</code>) let you keep reusable rule sets in the store for
 inspection, editing, full-text search (<code>temp search</code>), and peer syncing.</li>
 </ul>
+<h2 id="git-backed-store-sync"><a class="header" href="#git-backed-store-sync">Git-backed store sync</a></h2>
+<p>The unified store (<code>~/.local/share/temp</code>) can live directly in a GitHub repository containing
+<code>skills/</code>, <code>agents/</code>, <code>templates/</code>, and <code>rules/</code> while <code>.local/</code> stays gitignored:</p>
+<pre><code class="language-sh">temp store init --from owner/repo   # clone store + link skills &amp; apply agents/rules
+temp store status                   # inspect branch, remote, ahead/behind, dirty files, target drift
+temp store pull                     # pull --rebase, audit incoming skills, and auto-relink
+temp store push [-m "msg"]          # stage store changes (never .local/), commit, and push
+temp store push --dry-run           # preview files and generated commit message
+</code></pre>
+<p>Because <code>skills/&lt;name&gt;/SKILL.md</code> matches the standard Agent Skills layout, the same repository
+can be consumed directly by <code>temp skill install owner/repo</code>, <code>npx skills add owner/repo</code>, and
+compatible tools.</p>
 <h2 id="peer-to-peer-sync"><a class="header" href="#peer-to-peer-sync">Peer-to-peer sync</a></h2>
 <p>Use <code>temp sync</code> to synchronize <code>templates</code>, <code>agents</code>, <code>skills</code>, and <code>rules</code> across machines over
 <code>knot</code> QUIC pipes (<code>knot sync temp</code>):</p>
@@ -558,7 +570,7 @@ pops back up.</p>
 <tr><td><code>p</code></td><td>Apply agents, link skills, and write global rules locally</td></tr>
 <tr><td><code>A</code></td><td>Apply the selected template to a target directory</td></tr>
 <tr><td><code>B</code></td><td>Seed bundled templates, starter agents, and starter skills into the store</td></tr>
-<tr><td><code>S</code></td><td>Open the <code>knot</code> sync menu (<code>knot sync temp</code>: all scopes, dry-run, pull, push, or specific scope)</td></tr>
+<tr><td><code>S</code></td><td>Open the sync menu (`temp store pull</td></tr>
 <tr><td><code>/</code></td><td>Live filter the current list</td></tr>
 <tr><td><code>F</code> / <code>Ctrl-F</code></td><td>Global full-text search across templates, agents, skills, and rules (<code>Enter</code> jumps, <code>Ctrl-E</code> edits)</td></tr>
 <tr><td><code>C</code></td><td>Edit <code>~/.config/temp/init.lua</code> in <code>$EDITOR</code> (reloads config on exit)</td></tr>
@@ -652,6 +664,12 @@ default first.</p>
 temp.code_root = "~/code"
 temp.editor = "hx"
 temp.default_flavour = "nix"
+temp.store = {
+  repo = "bresilla/temp", -- GitHub shorthand, HTTPS, SSH, or local git repo
+  branch = "main",
+  -- dir = "~/.local/share/temp", -- optional override (TEMP_DATA still wins)
+  auto_apply = true,      -- auto-relink skills/agents/rules after `temp store init|pull`
+}
 
 temp.skills.targets = {
   "~/.claude/skills",
