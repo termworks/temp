@@ -1,0 +1,7 @@
+use std: pkg = {"std"};
+
+con[exp] VERSION: str = "0.1.0";
+
+fun[exp] greeting(target: str): str = {
+    return "hello, " + target;
+};

@@ -2,16 +2,12 @@ use std: pkg = {"std"};
 use app: loc = {"../src/app"};
 
 pro[] expect_true(label: str, ok: bol): int = {
-    when(ok) {
-        case(true) {
-            std::io::echo_str("ok   " + label);
-            return 0;
-        }
-        * {
-            std::io::echo_str("FAIL " + label);
-            return 1;
-        }
-    }
+    if (ok) {
+        std::io::echo_str("ok   " + label);
+        return 0;
+    };
+    std::io::echo_str("FAIL " + label);
+    return 1;
 };
 
 pro[] main(): int = {

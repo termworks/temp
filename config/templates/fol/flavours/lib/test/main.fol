@@ -1,0 +1,27 @@
+use std: pkg = {"std"};
+use {{snake_name}}: loc = {"../src"};
+
+pro[] expect_true(label: str, ok: bol): int = {
+    if (ok) {
+        std::io::echo_str("ok   " + label);
+        return 0;
+    };
+    std::io::echo_str("FAIL " + label);
+    return 1;
+};
+
+pro[] main(): int = {
+    var[mut] bad: int = 0;
+
+    bad = bad + expect_true(
+        "version constant is non-empty",
+        .len({{snake_name}}::VERSION) > 0
+    );
+    bad = bad + expect_true(
+        "greeting formats target",
+        {{snake_name}}::greeting("fol") == "hello, fol"
+    );
+
+    std::io::echo_str("failures: " + std::fmt::int_to_str(bad));
+    return bad;
+};

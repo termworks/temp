@@ -44,7 +44,7 @@ jobs:
 
       - name: Build
         run: |
-          nix develop --impure --command bash -c '
+          nix develop --accept-flake-config --command bash -c '
             set -euo pipefail
             fol code --profile release build
           '
