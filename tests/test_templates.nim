@@ -1,6 +1,6 @@
 ## Tests for unified templates: seed, flavours, Lua hooks, apply, install, and `temp new`.
 
-import std/[os, unittest]
+import std/[os, strutils, unittest]
 
 import ../src/temp/templates/templates
 import ./test_support
@@ -127,3 +127,69 @@ end)
 
     let badRm = env.runTemp(["template", "rm", "../escape"])
     check badRm.code != 0
+
+  test "--lib (default) and --bin layering orthogonal to flavours":
+    let env = newTestEnv("tpl-kinds")
+    defer: env.cleanup()
+
+    let tpl = env.root / "kind-tpl"
+    createDir(tpl / "base")
+    createDir(tpl / "kinds" / "lib")
+    createDir(tpl / "kinds" / "bin")
+    createDir(tpl / "flavours" / "cmake" / "lib")
+    createDir(tpl / "flavours" / "cmake" / "bin")
+    writeFile(tpl / "template.lua", """
+local temp = require("temp")
+temp.template("demo", {
+  description = "Kind + flavour test",
+  language = "c",
+  default_flavour = "cmake",
+  flavours = { { name = "cmake" } },
+})
+""")
+    writeFile(tpl / "base" / "shared.txt", "kind={{builtin_kind}}\n")
+    writeFile(tpl / "kinds" / "lib" / "lib.c", "int lib_fn(void) { return 1; }\n")
+    writeFile(tpl / "kinds" / "bin" / "main.c", "int main(void) { return 0; }\n")
+    writeFile(tpl / "flavours" / "cmake" / "common.cmake", "# shared cmake\n")
+    writeFile(tpl / "flavours" / "cmake" / "lib" / "CMakeLists.txt", "add_library(demo)\n")
+    writeFile(tpl / "flavours" / "cmake" / "bin" / "CMakeLists.txt", "add_executable(demo)\n")
+    discard installTemplate(tpl, root = env.dataDir)
+
+    let libOut = env.root / "out_lib"
+    let rLib = env.runTemp(["new", "demo", libOut, "--no-git"],
+        extraEnv = @[("TEMP_DATA", env.dataDir)])
+    check rLib.code == 0
+    check fileExists(libOut / "lib.c")
+    check not fileExists(libOut / "main.c")
+    check fileExists(libOut / "common.cmake")
+    check "add_library" in readFile(libOut / "CMakeLists.txt")
+    check "kind=lib" in readFile(libOut / "shared.txt")
+
+    let binOut = env.root / "out_bin"
+    let rBin = env.runTemp(["new", "demo", binOut, "--bin", "--no-git"],
+        extraEnv = @[("TEMP_DATA", env.dataDir)])
+    check rBin.code == 0
+    check fileExists(binOut / "main.c")
+    check not fileExists(binOut / "lib.c")
+    check "add_executable" in readFile(binOut / "CMakeLists.txt")
+    check "kind=bin" in readFile(binOut / "shared.txt")
+
+    let bothOut = env.root / "out_both"
+    let rBoth = env.runTemp(["new", "demo", bothOut, "--lib", "--bin",
+        "--no-git"], extraEnv = @[("TEMP_DATA", env.dataDir)])
+    check rBoth.code != 0
+
+    createDir(env.configDir / "temp")
+    writeFile(env.configDir / "temp" / "init.lua",
+        "local temp = require('temp')\ntemp.default_kind = 'bin'\n")
+    let cfgBinOut = env.root / "out_cfg_bin"
+    let rCfgBin = env.runTemp(["new", "demo", cfgBinOut, "--no-git"],
+        extraEnv = @[("TEMP_DATA", env.dataDir)])
+    check rCfgBin.code == 0
+    check fileExists(cfgBinOut / "main.c")
+
+    let cfgLibOverride = env.root / "out_cfg_lib"
+    let rCfgLib = env.runTemp(["new", "demo", cfgLibOverride, "--lib",
+        "--no-git"], extraEnv = @[("TEMP_DATA", env.dataDir)])
+    check rCfgLib.code == 0
+    check fileExists(cfgLibOverride / "lib.c")

@@ -25,8 +25,10 @@ Usage: temp template <COMMAND>
   seed [--force]                     seed bundled templates into the store
 
 Apply options:
+  --lib                 scaffold a library project (default)
+  --bin                 scaffold a binary / CLI application
   -n, --name NAME       override project name placeholder
-  --flavour NAME        select a template flavour
+  --flavour NAME        select an env-manager or build-system flavour
   -d, --dry-run         preview files without writing
   -f, --force           overwrite conflicting files
   --skip-existing       keep existing files
@@ -38,6 +40,11 @@ Shortcut: `temp new TEMPLATE TARGET [options]` is an alias for `temp template ap
 
 proc applyTemplateCommand*(argsIn: seq[string]; usage: string) =
   var args = argsIn
+  let asLib = popFlag(args, ["--lib"])
+  let asBin = popFlag(args, ["--bin"])
+  if asLib and asBin:
+    die("Cannot pass both --lib and --bin", 2)
+  let reqKind = if asBin: "bin" elif asLib: "lib" else: ""
   let projName = popValue(args, ["-n", "--name"])
   let flavour = popValue(args, ["--flavour", "--flavor"])
   let dryRun = popFlag(args, ["--dry-run", "-d"])
@@ -49,16 +56,17 @@ proc applyTemplateCommand*(argsIn: seq[string]; usage: string) =
   requireArgs(args, 2, usage)
   try:
     let res = applyTemplate(args[0], args[1], projName, flavour, dryRun,
-        force, skipExisting, allowSymlinks, noGit)
+        force, skipExisting, allowSymlinks, noGit, requestedKind = reqKind)
     if dryRun:
-      echo heading("Dry run: " & args[0], res.effectiveName)
+      echo heading("Dry run: " & args[0] & " (" & res.kind & ")",
+          res.effectiveName)
       for f in res.plan.copyFiles: echo "  + " & f
       for f in res.plan.symlinks: echo "  @ " & f
       for f in res.plan.rejectedSymlinks: echo "  ! rejected symlink: " & f
       for f in res.plan.conflicts: echo "  ! conflict: " & f
     else:
-      success("Applied " & accent(args[0]) & " -> " & args[1] &
-          " (" & $res.plan.copyFiles.len & " files)")
+      success("Applied " & accent(args[0]) & " (" & res.kind & ") -> " &
+          args[1] & " (" & $res.plan.copyFiles.len & " files)")
       if res.repo.initialized and res.repo.flow:
         notice("Initialized git repo and git-flow (main, develop)")
       elif res.repo.initialized:
@@ -75,8 +83,10 @@ proc handleNewShortcut*(argsIn: seq[string]) =
 Usage: temp new TEMPLATE TARGET [options]
 
 Options:
+  --lib                 scaffold a library project (default)
+  --bin                 scaffold a binary / CLI application
   -n, --name NAME       override project name placeholder
-  --flavour NAME        select a template flavour
+  --flavour NAME        select an env-manager or build-system flavour
   -d, --dry-run         preview files without writing
   -f, --force           overwrite conflicting files
   --skip-existing       keep existing files
@@ -103,7 +113,7 @@ proc handleTemplateSub*(argsIn: seq[string]) =
       for s in specs:
         arr.add(%*{"name": s.name, "description": s.description,
             "language": s.language, "flavours": flavourNames(s),
-            "path": templatePath(s)})
+            "kinds": kindNames(s), "path": templatePath(s)})
       echo arr.pretty()
     elif raw:
       for s in specs:
@@ -124,6 +134,7 @@ proc handleTemplateSub*(argsIn: seq[string]) =
     echo facts([
       ("description", s.description),
       ("path", templatePath(s)),
+      ("kinds", kindSummary(s)),
       ("flavours", flavourSummary(s)),
       ("tags", s.tags.join(", ")),
     ])

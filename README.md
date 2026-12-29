@@ -31,8 +31,9 @@ for GitHub/git-backed stores), `temp sync` (peer-to-peer sync via `knot` QUIC pi
 temp init --seed                                    # create store + seed templates, agents, skills
 temp store init --from owner/repo                   # bootstrap store from a GitHub repo + apply locally
 temp store pull && temp store push                  # pull/push store across machines via git
-temp new nim ~/code/thing                           # scaffold from template (shortcut for template apply)
-temp template apply zig ./mytool                    # scaffold from a template directly
+temp new nim ~/code/mylib                           # scaffold a library (--lib is the default)
+temp new zig ~/code/mytool --bin                    # scaffold a binary / CLI app (--bin)
+temp template apply c ./mylib --flavour cmake       # orthogonal build-system/env flavour + --lib/--bin
 temp skill install https://github.com/owner/repo    # pick and install skills with git origin tracking
 temp skill validate                                 # validate skills against agentskills.io/specification
 temp skill prompt                                   # emit <available_skills> XML prompt catalog

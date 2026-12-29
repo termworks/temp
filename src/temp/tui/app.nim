@@ -412,8 +412,11 @@ proc submitForm(m: TempApp): Cmd =
 
     of formApplyTemplate:
       if vals[0].len == 0: return m.flash("target directory is required", isErr = true)
+      let reqKind = if vals.len > 2: vals[2] else: ""
+      let reqFlav = if vals.len > 3: vals[3] else: ""
       return Batch(m.flash("applying template " & ctxId & "…"),
-          m.startWorker(templateApplyCmd(ctxId, vals[0], vals[1], vals[2], root)))
+          m.startWorker(templateApplyCmd(ctxId, vals[0], vals[1], reqKind,
+              reqFlav, root)))
 
     of formInstallTemplate:
       if vals[0].len == 0: return m.flash("template source is required", isErr = true)
@@ -977,13 +980,17 @@ method update(m: TempApp; msg: Msg): (Model, Cmd) =
         tplName = sel.item.id
       if tplName.len > 0:
         let codeRoot = if appConfig().codeRoot.len > 0: appConfig().codeRoot else: getCurrentDir()
+        let defKind = if appConfig().defaultKind.len > 0: appConfig().defaultKind else: "lib"
         m.openForm(formApplyTemplate, "Apply Template · " & tplName,
             "Scaffolds a new directory from this template", @[
           FormField(label: "Target directory", input: mkInput(codeRoot /
               "new-project", "~/data/code/app")),
           FormField(label: "Project name (optional, defaults to dir name)",
               input: mkInput("", "new-project")),
-          FormField(label: "Flavour (optional)", input: mkInput("", "default")),
+          FormField(label: "Kind (`lib` default or `bin`)",
+              input: mkInput(defKind, "lib")),
+          FormField(label: "Flavour (env/build system, optional)",
+              input: mkInput("", "default")),
         ], contextId = tplName)
     elif key.matchString("B"):
       let root = m.data.dataDir

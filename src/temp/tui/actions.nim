@@ -236,11 +236,12 @@ proc skillUpdateCmd*(names: seq[string]; root: string): Cmd =
     except CatchableError as e:
       WorkerDoneMsg(ok: false, message: "skill update failed: " & e.msg)
 
-proc templateApplyCmd*(tplName, targetDir, projName, flavour,
+proc templateApplyCmd*(tplName, targetDir, projName, kind, flavour,
     root: string): Cmd =
   let tname = tplName
   let target = absolutePath(expandTilde(targetDir.strip())).normalizedPath()
   let pname = projName.strip()
+  let reqKind = kind.strip()
   let flav = flavour.strip()
   let r = root
   proc (): Msg {.gcsafe.} =
@@ -248,14 +249,16 @@ proc templateApplyCmd*(tplName, targetDir, projName, flavour,
     defer: setHostOutputSuppressed(false)
     try:
       var effective = pname
+      var appliedKind = "lib"
       var fileCount = 0
       {.cast(gcsafe).}:
         let res = applyTemplate(tname, target, projectName = pname,
-            requestedFlavour = flav, root = r)
+            requestedFlavour = flav, root = r, requestedKind = reqKind)
         effective = res.effectiveName
+        appliedKind = res.kind
         fileCount = res.plan.copyFiles.len
-      let msg = "scaffolded " & effective & " (" & $fileCount & " files) at " &
-          target
+      let msg = "scaffolded " & effective & " (" & appliedKind & ", " &
+          $fileCount & " files) at " & target
       WorkerDoneMsg(ok: true, message: msg, reload: false)
     except CatchableError as e:
       WorkerDoneMsg(ok: false, message: "template apply failed: " & e.msg)
