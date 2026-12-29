@@ -1,6 +1,6 @@
 # Package
 
-version       = "0.18.0"
+version       = "0.18.1"
 author        = "Trim Bresilla"
 description   = "Templates, coding agents, skills, and rules engine"
 license       = "MIT"
