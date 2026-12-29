@@ -198,10 +198,12 @@ $TEMP_ASSETS_DIR/templates           (when set)
 $TEMP_DATA/templates                 (store templates, wins)
 </code></pre>
 <p>Any template registered directly in <code>~/.config/temp/init.lua</code> takes precedence over manifest files.</p>
-<h3 id="common-layers"><a class="header" href="#common-layers"><code>common/</code> layers</a></h3>
-<p>A template is assembled by stacking <code>common/</code> → the template's own files → its flavour, each layer
-overwriting the last. Every searched root's <code>common/</code> applies in search order, so overriding a
-single shared file like <code>flake.nix</code> only requires placing that one file under <code>common/</code>.</p>
+<h3 id="common--kinds-layers"><a class="header" href="#common--kinds-layers"><code>common/</code> &amp; <code>kinds/</code> layers</a></h3>
+<p>A template is assembled by stacking:
+<code>common/</code> → <code>base/</code> (or root) → <code>kinds/&lt;lib|bin&gt;/</code> → <code>flavours/&lt;flavour&gt;/</code> → optional <code>flavours/&lt;flavour&gt;/&lt;lib|bin&gt;/</code>,
+each layer overwriting the last. <code>--lib</code> is the default project kind; pass <code>--bin</code> for a binary/CLI
+project. Flavours are strictly for environment managers or build systems (<code>xmake</code>/<code>cmake</code>,
+<code>nix</code>/<code>uv</code>/<code>pixi</code>/<code>micromamba</code>) and work orthogonally with <code>--lib</code> and <code>--bin</code>.</p>
 <h2 id="declaring-a-template"><a class="header" href="#declaring-a-template">Declaring a template</a></h2>
 <pre><code class="language-lua">local temp = require("temp")
 
@@ -234,6 +236,7 @@ default first.</p>
 -- Core preferences (env vars and CLI flags still override when set)
 temp.code_root = "~/code"
 temp.editor = "hx"
+temp.default_kind = "lib" -- "lib" (default) | "bin"
 temp.default_flavour = "nix"
 temp.store = {
   repo = "bresilla/temp", -- GitHub shorthand, HTTPS, SSH, or local git repo
