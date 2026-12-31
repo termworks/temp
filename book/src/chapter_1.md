@@ -11,7 +11,7 @@ Haskell, Crystal, Vala, Odin, V, C3, Carbon, Mojo, or any custom stack you add.
 
 ## Core commands
 
-- `temp template ...` (`t`, `tpl`) — list, inspect, create, edit, install, seed, and apply templates
+- `temp template ...` (`t`, `tpl`) — list, inspect, create, edit, install, and apply templates
 - `temp new TEMPLATE TARGET [options]` — shortcut for `temp template apply`
 - `temp agent ...` (`a`) — manage `AGENT.md` profiles and apply them across installed coding tools
 - `temp skill ...` (`sk`) — manage, install, update, and symlink `SKILL.md` bundles

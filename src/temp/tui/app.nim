@@ -17,7 +17,6 @@ import ../core/fs
 import ../core/paths
 import ../core/store_git
 import ../core/ui
-import ../templates/templates
 import ./actions
 import ./decor
 import ./model
@@ -47,7 +46,7 @@ Editing, Skills & Sync:
   i / u             Install template or skill (git/path) · update git skills
   V / X / W / D / O Validate & audit · XML prompt · auto-fix · target diff · collect
   p                 Apply agents, link skills, and write global rules locally
-  A / B             Apply template to directory · Seed bundled assets
+  A                 Apply template to directory
   S                 Sync menu via knot (`knot sync temp`)
   /                 Live filter current list
   F / Ctrl-F        Global full-text search across the entire store
@@ -286,7 +285,7 @@ proc requestDelete(m: TempApp): Cmd =
   let sel = selectedItem(m)
   if not sel.found: return nil
   if sel.item.kind in {ikTemplate, ikTemplateFile} and sel.item.readOnly:
-    return m.flash("bundled template is read-only (only store templates can be deleted)",
+    return m.flash("external template is read-only (only store templates can be deleted)",
         isErr = true)
   if sel.item.kind in {ikAgentTarget, ikInfo}:
     return m.flash("this entry is read-only", isErr = true)
@@ -992,20 +991,6 @@ method update(m: TempApp; msg: Msg): (Model, Cmd) =
           FormField(label: "Flavour (env/build system, optional)",
               input: mkInput("", "default")),
         ], contextId = tplName)
-    elif key.matchString("B"):
-      let root = m.data.dataDir
-      if m.pillar == pkTemplates:
-        let t = seedTemplates(false, root)
-        m.reload()
-        return (Model(m), m.flash("seeded templates: +" & $t.added &
-            " added, " & $t.skipped & " existing"))
-      elif m.pillar in {pkAgents, pkSkills}:
-        let a = agentRender.seedAgents(false, root)
-        let s = agentSkills.seedSkills(false, root)
-        discard agentSkills.linkSkills(root)
-        m.reload()
-        return (Model(m), m.flash("seeded agents(+" & $a.added &
-            ") · skills(+" & $s.added & ")"))
     elif key.matchString("V"):
       var targetSkill = ""
       if m.inDrill() and m.currentDrill().kind == dkSkill:

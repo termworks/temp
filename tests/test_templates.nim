@@ -1,19 +1,61 @@
-## Tests for unified templates: seed, flavours, Lua hooks, apply, install, and `temp new`.
+## Tests for unified templates: install, flavours, Lua hooks, apply, and `temp new`.
 
 import std/[os, strutils, unittest]
 
 import ../src/temp/templates/templates
 import ./test_support
 
+proc makeFixtureTemplates(base: string) =
+  let nimDir = base / "nim"
+  createDir(nimDir)
+  writeFile(nimDir / "template.lua", """
+local temp = require("temp")
+temp.template("nim", { description = "Nim project", language = "nim" })
+""")
+  writeFile(nimDir / "{{snake_name}}.nimble", "version = \"0.1.0\"\n")
+
+  let pyDir = base / "python"
+  createDir(pyDir / "base")
+  createDir(pyDir / "flavours" / "uv")
+  writeFile(pyDir / "template.lua", """
+local temp = require("temp")
+temp.template("python", {
+  description = "Python project",
+  language = "python",
+  default_flavour = "uv",
+  flavours = { { name = "uv" } },
+})
+""")
+  writeFile(pyDir / "base" / "README.md", "# {{PROJECT_NAME}}\n")
+  writeFile(pyDir / "flavours" / "uv" / "pyproject.toml", "name = \"{{kebab_name}}\"\n")
+
+  let cDir = base / "c"
+  createDir(cDir / "base")
+  createDir(cDir / "flavours" / "cmake")
+  writeFile(cDir / "template.lua", """
+local temp = require("temp")
+temp.template("c", {
+  description = "C project",
+  language = "c",
+  default_flavour = "cmake",
+  flavours = { { name = "cmake" } },
+})
+""")
+  writeFile(cDir / "base" / "main.c", "int main(void) { return 0; }\n")
+  writeFile(cDir / "flavours" / "cmake" / "CMakeLists.txt", "project({{snake_name}})\n")
+
 suite "templates":
-  test "seed, list, apply nim and python flavour":
+  test "install, list, apply nim and python flavour":
     let env = newTestEnv("templates")
     defer: env.cleanup()
 
-    let seeded = seedTemplates(root = env.dataDir)
-    check seeded.added >= 10
+    let fixtures = env.root / "fixtures"
+    makeFixtureTemplates(fixtures)
+    discard installTemplate(fixtures / "nim", root = env.dataDir)
+    discard installTemplate(fixtures / "python", root = env.dataDir)
+
     let specs = listTemplates(env.dataDir)
-    check specs.len >= 10
+    check specs.len == 2
 
     let nimOut = env.root / "my_nim_app"
     let applied = applyTemplate("nim", nimOut, noGit = true, root = env.dataDir)
@@ -24,7 +66,7 @@ suite "templates":
     let pyRes = applyTemplate("python", pyOut, requestedFlavour = "uv",
         noGit = true, root = env.dataDir)
     check pyRes.flavour == "uv"
-    check dirExists(pyOut)
+    check fileExists(pyOut / "pyproject.toml")
 
   test "install custom template from folder with Lua filter":
     let env = newTestEnv("tpl-custom")
@@ -54,22 +96,33 @@ end)
     check readFile(outDir / "hello.txt") == "Hello demo_proj (DemoProj)!\n"
     check not fileExists(outDir / "secret.txt")
 
-  test "CLI temp new and fol template scaffold":
+  test "CLI temp new and template apply scaffold":
     let env = newTestEnv("tpl-new")
     defer: env.cleanup()
-    let target = env.root / "new_zig_tool"
-    let res = env.runTemp(["new", "zig", target, "--no-git"])
-    check res.code == 0
-    check fileExists(target / "build.zig")
 
-    let folTarget = env.root / "fol_demo"
-    let folRes = env.runTemp(["template", "apply", "fol", folTarget, "--no-git"])
-    check folRes.code == 0
-    check fileExists(folTarget / "build.fol")
+    let fixtures = env.root / "fixtures"
+    makeFixtureTemplates(fixtures)
+    discard installTemplate(fixtures / "nim", root = env.dataDir)
+    discard installTemplate(fixtures / "python", root = env.dataDir)
+
+    let target = env.root / "new_nim_tool"
+    let res = env.runTemp(["new", "nim", target, "--no-git"])
+    check res.code == 0
+    check fileExists(target / "new_nim_tool.nimble")
+
+    let pyTarget = env.root / "py_demo"
+    let pyRes = env.runTemp(["template", "apply", "python", pyTarget, "--no-git"])
+    check pyRes.code == 0
+    check fileExists(pyTarget / "pyproject.toml")
 
   test "default_flavour does not break flavourless or mismatched templates":
     let env = newTestEnv("tpl-default-flavour")
     defer: env.cleanup()
+    let fixtures = env.root / "fixtures"
+    makeFixtureTemplates(fixtures)
+    discard installTemplate(fixtures / "nim", root = env.dataDir)
+    discard installTemplate(fixtures / "c", root = env.dataDir)
+
     createDir(env.configDir / "temp")
     writeFile(env.configDir / "temp" / "init.lua", """
 local temp = require("temp")

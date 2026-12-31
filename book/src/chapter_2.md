@@ -20,15 +20,15 @@ oslo make build
 oslo make clean
 ```
 
-Install the binary into `~/.local/bin` and mirror bundled assets from `config/` into
-`~/.config/temp`:
+Install the binary into `~/.local/bin`:
 
 ```sh
 oslo make install
 ```
 
-Initialize your unified store and seed the bundled templates, starter agents, and starter skills:
+Initialize your unified store (or clone your existing store repo):
 
 ```sh
-temp init --seed
+temp init
+# or: temp store init --from owner/repo
 ```

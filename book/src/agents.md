@@ -21,7 +21,6 @@ temp agent show reviewer --render claude
 temp agent new reviewer "Reviews diffs for bugs"
 temp agent edit reviewer
 temp agent rm reviewer
-temp agent seed
 temp agent apply --notes
 ```
 
@@ -78,7 +77,6 @@ temp skill install owner/repo --all --exclude "wip-*"    # batch install with gl
 temp skill update [NAME...]                              # refresh git-installed skills from upstream
 temp skill link [--dry-run]                              # sync skills (symlink or copy mode) into targets
 temp skill rm my-skill
-temp skill seed
 ```
 
 ### Security audit, ignore filters, categories & project mode

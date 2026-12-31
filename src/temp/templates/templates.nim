@@ -1,4 +1,4 @@
-## Unified template engine: discovery, flavours, Lua hooks, apply, install, and seed.
+## Unified template engine: discovery, flavours, Lua hooks, apply, and install.
 
 import std/[algorithm, os, osproc, sequtils, streams, strutils, times]
 
@@ -59,13 +59,12 @@ type
 # --- Roots & discovery --------------------------------------------------------
 
 proc templateRoots*(root = ""): seq[string] =
-  for assetDir in bundledAssetsDirs():
-    let tdir = assetDir / "templates"
-    if dirExists(tdir) and tdir.normalizedPath() notin result:
-      result.add(tdir.normalizedPath())
   let storeT = templatesDir(root).normalizedPath()
   if dirExists(storeT) and storeT notin result:
     result.add(storeT)
+  let cfgT = (configDir() / "templates").normalizedPath()
+  if dirExists(cfgT) and cfgT notin result:
+    result.add(cfgT)
   let envDir = getEnv("TEMP_TEMPLATE_DIR").strip()
   if envDir.len > 0:
     let norm = expandTilde(envDir).normalizedPath()
@@ -615,37 +614,7 @@ proc applyTemplate*(templateName, targetPath: string; projectName = "";
     result.repo = setupRepository(targetPath)
   runApplyHandlers(vm.L, ctx)
 
-# --- Seeding & installing into the unified store ------------------------------
-
-proc seedTemplates*(force = false; root = ""): tuple[added, updated,
-    skipped: int] =
-  let dstBase = templatesDir(root).normalizedPath()
-  createDir(dstBase)
-  var srcRoot = ""
-  for assetDir in bundledAssetsDirs():
-    let candidate = (assetDir / "templates").normalizedPath()
-    if dirExists(candidate) and candidate != dstBase:
-      srcRoot = candidate
-      break
-  if srcRoot.len == 0:
-    return
-  for kind, path in walkDir(srcRoot):
-    if kind != pcDir:
-      continue
-    let name = extractFilename(path)
-    if name.startsWith("."):
-      continue
-    let dst = dstBase / name
-    if dirExists(dst):
-      if force:
-        removeDir(dst)
-        copyDir(path, dst)
-        inc result.updated
-      else:
-        inc result.skipped
-    else:
-      copyDir(path, dst)
-      inc result.added
+# --- Installing into the unified store ----------------------------------------
 
 proc installTemplate*(source: string; nameOverride = ""; force = false;
     root = ""): seq[string] =

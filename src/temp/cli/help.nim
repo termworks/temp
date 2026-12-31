@@ -17,7 +17,7 @@ proc showHelp*() =
   echo "  " & mute("usage") & "  temp " & info("<command>") & usageOpts & usageHint
   echo ""
   echo strong("Core:")
-  echo commandLine("template", "t", "project templates (list, show, apply, new, edit, install, seed)")
+  echo commandLine("template", "t", "project templates (list, show, apply, new, edit, install)")
   echo commandLine("new", "", "scaffold a directory from a template (alias for `temp template apply`)")
   echo commandLine("agent", "a", "agent profiles, skills, rules, and applying to coding tools")
   echo commandLine("skill", "sk", "reusable coding-agent skills (alias for `temp agent skill`)")
@@ -28,7 +28,7 @@ proc showHelp*() =
   echo commandLine("search", "find", "full-text search across templates, agents, skills, and rules")
   echo commandLine("sync", "", "sync temp store across peers via knot QUIC pipes")
   echo commandLine("store", "st", "git-backed store operations (init, status, pull, push)")
-  echo commandLine("init", "", "initialize the temp store (optional --seed)")
+  echo commandLine("init", "", "initialize the temp store")
   echo commandLine("config", "cfg", "inspect, validate, scaffold, or edit ~/.config/temp/init.lua")
   echo commandLine("doctor", "", "check dependencies, store health, and coding tools")
   echo commandLine("backup", "", "snapshot the unified temp store to a .tar.gz archive")
@@ -44,12 +44,12 @@ proc commandReferenceMarkdown*(): string =
 
 ### `temp template` (`t`, `tpl`) & `temp new`
 - `temp new TEMPLATE TARGET [options]` — scaffold a directory from a template
-- `temp template list|show|new|edit|rm|apply|install|seed` — project scaffolding templates
+- `temp template list|show|new|edit|rm|apply|install` — project scaffolding templates
 
 ### `temp agent` (`a`)
-- `temp agent list|show|new|edit|rm|seed` — canonical `AGENT.md` profiles
+- `temp agent list|show|new|edit|rm` — canonical `AGENT.md` profiles
 - `temp agent apply [--notes]` — render profiles, link skills, and place rules locally
-- `temp skill` (`sk`) — `list|show|validate|audit|fix|diff|collect|check|prompt|props|hub|export|import|new|edit|add-file|rm|install|update|link|seed`
+- `temp skill` (`sk`) — `list|show|validate|audit|fix|diff|collect|check|prompt|props|hub|export|import|new|edit|add-file|rm|install|update|link`
 - `temp rule` (`r`) — `show|edit|set|apply|list|rm`
 
 ## System
@@ -57,7 +57,7 @@ proc commandReferenceMarkdown*(): string =
 - `temp search QUERY` — full-text search across templates, agents, skills, and rules
 - `temp sync` — peer-to-peer sync via `knot` QUIC pipes
 - `temp store init|status|pull|push` — git-backed store sync (GitHub / git remote)
-- `temp init [--seed]` — initialize store layout
+- `temp init` — initialize store layout
 - `temp config [show|path|check|init|edit]` — manage `~/.config/temp/init.lua`
 - `temp doctor` — system diagnostics
 - `temp backup [OUTFILE|--list]` & `temp restore ARCHIVE [--force]` — store snapshots
@@ -91,9 +91,9 @@ proc handleCompletions*(argsIn: seq[string]) =
     return
   fi
   case "$prev" in
-    template|t|tpl) COMPREPLY=( $(compgen -W "list show new edit rm apply install seed" -- "$cur") ) ;;
-    agent|a) COMPREPLY=( $(compgen -W "list show new edit rm apply seed skill rule" -- "$cur") ) ;;
-    skill|sk) COMPREPLY=( $(compgen -W "list show validate audit fix diff collect check prompt props hub export import new edit add-file rm install update link seed" -- "$cur") ) ;;
+    template|t|tpl) COMPREPLY=( $(compgen -W "list show new edit rm apply install" -- "$cur") ) ;;
+    agent|a) COMPREPLY=( $(compgen -W "list show new edit rm apply skill rule" -- "$cur") ) ;;
+    skill|sk) COMPREPLY=( $(compgen -W "list show validate audit fix diff collect check prompt props hub export import new edit add-file rm install update link" -- "$cur") ) ;;
     rule|r) COMPREPLY=( $(compgen -W "show edit set apply list rm" -- "$cur") ) ;;
     store|st) COMPREPLY=( $(compgen -W "init status pull push" -- "$cur") ) ;;
     config|cfg) COMPREPLY=( $(compgen -W "show path check init edit" -- "$cur") ) ;;

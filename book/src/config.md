@@ -30,32 +30,20 @@ A syntax or runtime error in `init.lua` is fatal and names the file and line.
 | `TEMP_DATA` | Override the unified store path (default `$XDG_DATA_HOME/temp` or `~/.local/share/temp`) |
 | `TEMP_TEMPLATE_DIR` | Additional template root directory |
 | `TEMP_SKILL_TARGETS` | Colon-separated list of skill symlink target directories |
-| `TEMP_ASSETS_DIR` | Override bundled assets directory (templates, starter agents, starter skills) |
 | `TEMP_NO_CONFIG` | Skip loading `~/.config/temp/init.lua` when non-empty |
 | `TEMP_LUA` | Build-time path to static musl Lua libraries (used by `oslo make build`) |
 
 ## Template roots
 
-Templates are **not** carried inside the binary. A `temp` checkout keeps bundled templates under
-`config/templates/`, and `oslo make configs` (or `oslo make install`) mirrors `config/` into
-`$XDG_CONFIG_HOME/temp/`:
-
-```sh
-oslo make configs                   # config/ -> $XDG_CONFIG_HOME/temp
-oslo make configs --dest=/opt/temp
-```
-
-Each entry is mirrored individually so your own `init.lua` and custom templates are left untouched.
+`temp` ships bare with no bundled templates — templates live in your unified store (`~/.local/share/temp/templates`,
+bootstrapped with `temp store init --from <repo>`, `temp template install`, or `temp template new`).
 
 Roots are searched in order, with later roots overriding earlier ones by name:
 
 ```text
-$TEMP_TEMPLATE_DIR                   (when set)
-$TEMP_ASSETS_DIR/templates           (when set)
-<binary>/../share/temp/templates
-<binary>/config/templates
-./config/templates
-$TEMP_DATA/templates                 (store templates, wins)
+$TEMP_DATA/templates                 (unified store)
+$XDG_CONFIG_HOME/temp/templates      (optional config-dir templates)
+$TEMP_TEMPLATE_DIR                   (when set, wins)
 ```
 
 Any template registered directly in `~/.config/temp/init.lua` takes precedence over manifest files.
@@ -178,7 +166,7 @@ it rather than adding a second.
 ```lua
 local temp = require("temp")
 
--- replace a bundled template outright
+-- replace a store template outright
 temp.template("go", { description = "my go template", language = "go" })
 
 -- add one whose files live outside every root: an absolute dir is taken as written

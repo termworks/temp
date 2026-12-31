@@ -17,7 +17,7 @@ The dashboard is organized around four top-level tabs (`1 Templates · 2 Agents 
 
 | Tab | Key | What it shows |
 | --- | --- | --- |
-| **Templates** | `1` | store and bundled scaffolding templates, language, flavours, and description |
+| **Templates** | `1` | store scaffolding templates, language, flavours, and description |
 | **Agents** | `2` | canonical `AGENT.md` profiles and their rendered target status across tools |
 | **Skills** | `3` | `SKILL.md` bundles, `agentskills.io` spec compliance, resource layout (`S/R/A`), and symlink status per tool |
 | **Rules** | `4` | global and named `AGENTS.md` rule scopes |
@@ -60,7 +60,6 @@ pops back up.
 | `X` | Preview `<available_skills>` XML prompt catalog |
 | `p` | Apply agents, link skills, and write global rules locally |
 | `A` | Apply the selected template to a target directory |
-| `B` | Seed bundled templates, starter agents, and starter skills into the store |
 | `S` | Open the sync menu (`temp store pull|push|status` for git-backed stores + `knot` QUIC pipe sync) |
 | `/` | Live filter the current list |
 | `F` / `Ctrl-F` | Global full-text search across templates, agents, skills, and rules (`Enter` jumps, `Ctrl-E` edits) |

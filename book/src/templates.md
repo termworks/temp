@@ -34,11 +34,11 @@ required. This means `.` always requires `--name`:
 temp template apply go . --name new_app
 ```
 
-Seed the bundled starter templates into your store (`~/.local/share/temp/templates`) with
-`temp init --seed` or `temp template seed`:
+Bootstrap your store (`~/.local/share/temp/templates`) from a git repository (`temp store init --from owner/repo`)
+or install/create templates individually:
 
 ```sh
-temp init --seed
+temp store init --from owner/repo
 temp template list
 temp new go /tmp/my-go-tool --name my_go_tool
 temp new zig /tmp/my-zig-tool --name my_zig_tool
@@ -96,9 +96,6 @@ contents are installed into `~/.config/<project>/` — `config/init.lua` becomes
 The `config/` it installs is the one at the top of the checkout — asked of git, not assumed from
 the working directory — so it works from any directory in the tree. Each entry is mirrored on its
 own, so files you added to the destination yourself are left alone.
-
-`temp` installs its own templates the same way: they live in `config/templates/` in the checkout,
-and `oslo make configs` puts them in `~/.config/temp/templates/`.
 
 ### Releasing
 

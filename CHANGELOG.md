@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.18.2] - 2026-12-31
+
+### <!-- 0 -->⛰️  Features
+
+- Add --lib/--bin to all templates
+
+### <!-- 2 -->🚜 Refactor
+
+- Drop bundled config and seed
+
 ## [0.18.1] - 2026-12-29
 
 ### <!-- 0 -->⛰️  Features
