@@ -338,10 +338,8 @@ proc renderShortHelp(m: TempApp; width: int; p: TuiPalette): string =
     of pkTemplates:
       pairs.add(("A", "apply"))
       pairs.add(("i", "install"))
-      pairs.add(("B", "seed"))
     of pkAgents:
       pairs.add(("p", "apply"))
-      pairs.add(("B", "seed"))
     of pkSkills:
       pairs.add(("i", "install"))
       pairs.add(("u", "update"))
@@ -398,7 +396,7 @@ proc renderFullHelp(m: TempApp; width: int; p: TuiPalette): seq[string] =
     helpPair("F / ctrl+f  ", "global full-text search", p),
     helpPair("v           ", "toggle preview / reader", p),
     helpPair("C           ", "edit init.lua in $EDITOR", p),
-    helpPair("I / B       ", "doctor / seed bundled", p),
+    helpPair("I           ", "doctor diagnostics", p),
     helpPair("r           ", "reload store & config", p),
     helpPair("? / q       ", "toggle help / quit", p),
   ]

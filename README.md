@@ -14,10 +14,10 @@ Run `temp <command> -h` for any subcommand.
 
 | Command | Alias | What it owns |
 | --- | --- | --- |
-| **`template`** | `t`, `tpl` | Lua-driven project scaffolding templates (`list`, `show`, `new`, `edit`, `rm`, `apply`, `install`, `seed`) |
+| **`template`** | `t`, `tpl` | Lua-driven project scaffolding templates (`list`, `show`, `new`, `edit`, `rm`, `apply`, `install`) |
 | **`new`** | — | shortcut for `temp template apply TEMPLATE TARGET [options]` |
-| **`agent`** | `a` | canonical `AGENT.md` profiles (`list`, `show`, `new`, `edit`, `rm`, `apply`, `seed`) across Claude Code, OpenCode, Gemini CLI / Antigravity, Codex, Muse, and Magi |
-| **`skill`** | `sk` | [Agent Skills](https://agentskills.io/specification) workbench (`list`, `show`, `validate`, `audit`, `fix`, `diff`, `collect`, `check`, `prompt`, `props`, `hub`, `export`, `import`, `new`, `add-file`, `edit`, `rm`, `install`, `update`, `link`, `seed`, `--project`) |
+| **`agent`** | `a` | canonical `AGENT.md` profiles (`list`, `show`, `new`, `edit`, `rm`, `apply`) across Claude Code, OpenCode, Gemini CLI / Antigravity, Codex, Muse, and Magi |
+| **`skill`** | `sk` | [Agent Skills](https://agentskills.io/specification) workbench (`list`, `show`, `validate`, `audit`, `fix`, `diff`, `collect`, `check`, `prompt`, `props`, `hub`, `export`, `import`, `new`, `add-file`, `edit`, `rm`, `install`, `update`, `link`, `--project`) |
 | **`rule`** | `r` | global and named `AGENTS.md` standing rules (`show`, `edit`, `set`, `apply`, `list`, `rm`) |
 
 **System ops**: `temp tui`, `temp search` (`find`), `temp store` (`init`, `status`, `pull`, `push`
@@ -28,7 +28,7 @@ for GitHub/git-backed stores), `temp sync` (peer-to-peer sync via `knot` QUIC pi
 ## Quick start
 
 ```sh
-temp init --seed                                    # create store + seed templates, agents, skills
+temp init                                           # create an empty unified store
 temp store init --from owner/repo                   # bootstrap store from a GitHub repo + apply locally
 temp store pull && temp store push                  # pull/push store across machines via git
 temp new nim ~/code/mylib                           # scaffold a library (--lib is the default)

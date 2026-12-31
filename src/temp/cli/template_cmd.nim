@@ -22,7 +22,6 @@ Usage: temp template <COMMAND>
   rm NAME                            remove a template from the store
   apply TEMPLATE TARGET [options]    apply a template into TARGET
   install SOURCE [--name N] [--force] install template(s) from path or git URL
-  seed [--force]                     seed bundled templates into the store
 
 Apply options:
   --lib                 scaffold a library project (default)
@@ -119,7 +118,7 @@ proc handleTemplateSub*(argsIn: seq[string]) =
       for s in specs:
         echo s.name & "\t" & s.language & "\t" & templatePath(s)
     elif specs.len == 0:
-      notice("No templates found. Run `temp template seed`")
+      notice("No templates found. Install with `temp template install SOURCE` or create with `temp template new NAME`")
     else:
       echo table(@["Name", "Language", "Flavours", "Description"],
           specs.mapIt(@[it.name, noneIfEmpty(it.language), flavourSummary(it),
@@ -187,11 +186,5 @@ proc handleTemplateSub*(argsIn: seq[string]) =
         success("Installed template " & accent(n))
     except CatchableError as err:
       die(err.msg)
-  of "seed":
-    let force = popFlag(args, ["-f", "--force"])
-    rejectUnknownOptions(args)
-    let s = seedTemplates(force)
-    success("Templates seeded: +" & $s.added & " added, ~" & $s.updated &
-        " updated, " & $s.skipped & " skipped")
   else:
     die("Unknown template command: " & cmd, 2)

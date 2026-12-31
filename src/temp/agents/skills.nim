@@ -1127,34 +1127,6 @@ proc linkSkills*(root = ""; dryRun = false; skillsBaseOverride = "";
             discard copyManagedSkill(src, dst)
           inc result.copied
 
-proc seedSkills*(force = false; root = ""): tuple[added, updated,
-    skipped: int] =
-  let dstBase = skillsDir(root).normalizedPath()
-  createDir(dstBase)
-  var srcRoot = ""
-  for assetDir in bundledAssetsDirs():
-    let candidate = (assetDir / "skills").normalizedPath()
-    if dirExists(candidate) and candidate != dstBase:
-      srcRoot = candidate
-      break
-  if srcRoot.len == 0:
-    return
-  for kind, path in walkDir(srcRoot):
-    if kind != pcDir or not fileExists(path / "SKILL.md"):
-      continue
-    let name = extractFilename(path)
-    let dst = dstBase / name
-    if dirExists(dst):
-      if force:
-        removeDir(dst)
-        copyDir(path, dst)
-        inc result.updated
-      else:
-        inc result.skipped
-    else:
-      copyDir(path, dst)
-      inc result.added
-
 # --- Git / path skill discovery & install -------------------------------------
 
 proc repoNameFromUrl(url: string): string =

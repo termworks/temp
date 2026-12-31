@@ -58,8 +58,6 @@
           installPhase = ''
             runHook preInstall
             install -Dm755 temp $out/bin/temp
-            mkdir -p $out/share/temp
-            cp -r config/templates config/agents config/skills $out/share/temp/
             runHook postInstall
           '';
           doInstallCheck = true;
@@ -72,11 +70,12 @@
             cd "$HOME"
             test "$($out/bin/temp --version)" = '${finalAttrs.version}'
             $out/bin/temp --help
-            $out/bin/temp init --seed
+            $out/bin/temp init
             $out/bin/temp tui --snapshot | grep -F 'Templates:'
-            $out/bin/temp template list --raw | grep -F fol
-            $out/bin/temp template apply nim "$HOME/generated" --name cache_smoke --no-git
-            test -f "$HOME/generated/cache_smoke.nimble"
+            $out/bin/temp template new smoke "Smoke test template"
+            $out/bin/temp template list --raw | grep -F smoke
+            $out/bin/temp template apply smoke "$HOME/generated" --name cache_smoke --no-git
+            test -d "$HOME/generated"
             if readelf -l $out/bin/temp | grep -q INTERP; then exit 1; fi
             if readelf -d $out/bin/temp | grep -q NEEDED; then exit 1; fi
             runHook postInstallCheck

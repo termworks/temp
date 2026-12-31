@@ -54,7 +54,7 @@ Review diffs ruthlessly.
     let codex = toCodex(prof)
     check "# Written by temp from AGENT.md." in codex.content
 
-  test "seed agents & skills, link directly, and apply rules safely":
+  test "create agents & skills, link directly, and apply rules safely":
     let env = newTestEnv("agents-apply")
     defer: env.cleanup()
 
@@ -63,17 +63,23 @@ Review diffs ruthlessly.
     createDir(env.home / ".claude")
     createDir(env.home / ".config/magi")
 
-    let aSeed = seedAgents(root = env.dataDir)
-    let sSeed = seedSkills(root = env.dataDir)
-    check aSeed.added >= 4
-    check sSeed.added >= 3
+    saveAgent("critic", StarterAgent.replace("$name", "critic").replace(
+        "$description", "Stateless reviewer"), env.dataDir)
+    saveAgent("architect", StarterAgent.replace("$name", "architect").replace(
+        "$description", "System architect"), env.dataDir)
+    createDir(env.dataDir / "skills" / "spec")
+    writeFile(env.dataDir / "skills" / "spec" / "SKILL.md",
+        "---\nname: spec\ndescription: Draft a design spec\n---\n\nWrite specs.\n")
+    createDir(env.dataDir / "skills" / "drift")
+    writeFile(env.dataDir / "skills" / "drift" / "SKILL.md",
+        "---\nname: drift\ndescription: Audit spec drift\n---\n\nCheck drift.\n")
 
     writeRule("global", "# Global Agent Rules\nBe concise.\n", env.dataDir)
     writeFile(env.home / ".claude/CLAUDE.md", "# User custom file\n")
 
     let rep = applyAll(root = env.dataDir)
-    check rep.agentsWritten >= 4
-    check rep.skillsLinked >= 6
+    check rep.agentsWritten >= 2
+    check rep.skillsLinked >= 4
     check fileExists(env.home / ".config/magi/profiles/critic.md")
     check fileExists(env.home / ".config/magi/AGENTS.md")
     check symlinkExists(env.home / ".config/magi/skills/spec")

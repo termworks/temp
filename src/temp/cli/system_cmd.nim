@@ -69,28 +69,15 @@ proc handleInit*(argsIn: seq[string]) =
     echo heading("temp init", "initialize the unified temp store") & """
 
 
-Usage: temp init [--seed] [--force]
-
-Options:
-  --seed        seed bundled templates, starter agents, and starter skills into the store
-  --force       overwrite existing files when seeding
+Usage: temp init
 """
     return
-  let seed = popFlag(args, ["--seed"])
-  let force = popFlag(args, ["--force"])
   rejectUnknownOptions(args)
   if args.len > 0:
-    die("Usage: temp init [--seed] [--force]", 2)
+    die("Usage: temp init", 2)
 
   let root = ensureStoreLayout()
   success("Initialized temp store: " & accent(root))
-
-  if seed:
-    let t = seedTemplates(force, root)
-    let a = agentRender.seedAgents(force, root)
-    let s = agentSkills.seedSkills(force, root)
-    notice("Seeded: templates(+" & $t.added & ") · agents(+" & $a.added &
-        ") · skills(+" & $s.added & ")")
 
 proc handleConfig*(argsIn: seq[string]) =
   var args = argsIn
@@ -343,7 +330,7 @@ proc printStoreHelp() =
 
 
 Usage:
-  temp store init [--from <repo>] [--branch <br>] [--seed] [--force] [--no-apply]
+  temp store init [--from <repo>] [--branch <br>] [--force] [--no-apply]
   temp store status
   temp store pull [--branch <br>] [--no-apply] [--skip-audit]
   temp store push [-m <msg>] [--dry-run] [--no-pull]
@@ -383,18 +370,17 @@ proc handleStore*(argsIn: seq[string]) =
       return
     let fromArg = popValue(args, ["--from", "-r", "--repo"])
     let branchArg = popValue(args, ["-b", "--branch"])
-    let seed = popFlag(args, ["--seed"])
     let force = popFlag(args, ["-f", "--force"])
     let noApply = popFlag(args, ["--no-apply"])
     rejectUnknownOptions(args)
     if args.len > 1:
-      die("Usage: temp store init [--from <repo>] [--branch <br>] [--seed] [--force] [--no-apply]", 2)
+      die("Usage: temp store init [--from <repo>] [--branch <br>] [--force] [--no-apply]", 2)
 
     let cfg = appConfig()
     let repoSpec =
       if fromArg.len > 0: fromArg
       elif args.len == 1: args[0]
-      elif not seed and cfg.store.repo.len > 0: cfg.store.repo
+      elif cfg.store.repo.len > 0: cfg.store.repo
       else: ""
     let branch = if branchArg.len > 0: branchArg else: cfg.store.branch
 
@@ -414,12 +400,6 @@ proc handleStore*(argsIn: seq[string]) =
     else:
       let root = ensureStoreLayout()
       success("Initialized temp store: " & accent(root))
-      if seed:
-        let t = seedTemplates(force, root)
-        let a = agentRender.seedAgents(force, root)
-        let s = agentSkills.seedSkills(force, root)
-        notice("Seeded: templates(+" & $t.added & ") · agents(+" & $a.added &
-            ") · skills(+" & $s.added & ")")
 
   of "status", "st":
     if popFlag(args, ["-h", "--help"]):

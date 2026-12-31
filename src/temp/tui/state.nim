@@ -70,7 +70,7 @@ proc buildTemplatesPillar(root: string): PillarData =
     let inStore = tpath.normalizedPath().startsWith(storeT)
     let files = agentSkills.collectFiles(tpath)
     var detail = @[
-      "Template:    " & s.name & (if inStore: "  (store)" else: "  (bundled)"),
+      "Template:    " & s.name & (if inStore: "  (store)" else: "  (external)"),
       "Language:    " & noneIfEmpty(s.language),
       "Flavours:    " & flavourSummary(s),
       "Path:        " & tpath,
@@ -83,7 +83,7 @@ proc buildTemplatesPillar(root: string): PillarData =
     detail.add(filePreviewLines(tpath / ManifestName, 160))
 
     let flav = flavourSummary(s)
-    var metaParts = @[if inStore: "store" else: "bundled", $files.len & " files"]
+    var metaParts = @[if inStore: "store" else: "external", $files.len & " files"]
     if flav != "None" and flav.len > 0:
       metaParts.add(flav)
     tplItems.add(TuiItem(
@@ -94,7 +94,7 @@ proc buildTemplatesPillar(root: string): PillarData =
       metaRight: if s.tags.len > 0: s.tags.join(",") else: s.language,
       subtitle: if s.description.len > 0: s.description else: tpath,
       badge: if s.language.len > 0: s.language else: (
-          if inStore: "store" else: "bundled"),
+          if inStore: "store" else: "external"),
       badgeKind: if inStore: "ok" else: "info",
       dotKind: if inStore: "ok" else: "info",
       editPath: tpath / ManifestName,
@@ -107,7 +107,7 @@ proc buildTemplatesPillar(root: string): PillarData =
     kind: pkTemplates,
     scopes: @[
       ScopeData(name: "Templates",
-          empty: "No templates. Press `B` to seed bundled templates or `a` to create one.",
+          empty: "No templates. Press `i` to install or `a` to create one.",
           items: tplItems),
     ],
   )
@@ -164,7 +164,7 @@ proc buildAgentsPillar(root: string): PillarData =
     kind: pkAgents,
     scopes: @[
       ScopeData(name: "Agents",
-          empty: "No agent profiles. Press `a` to create or `B` to seed bundled.",
+          empty: "No agent profiles. Press `a` to create one.",
           items: profItems),
     ],
   )
@@ -293,7 +293,7 @@ proc buildSkillsPillar(root: string): PillarData =
     kind: pkSkills,
     scopes: @[
       ScopeData(name: "Skills",
-          empty: "No skills. Press `a` to create, `i` to install, or `B` to seed.",
+          empty: "No skills. Press `a` to create or `i` to install.",
           items: skillItems),
     ],
   )
@@ -600,7 +600,7 @@ proc buildTemplateDrill*(tplName, root: string): DrillFrame =
       id: tplName & ":" & f.relPath,
       kind: ikTemplateFile,
       title: f.relPath,
-      meta: (if inStore: "store" else: "bundled (edit copies to store)") &
+      meta: (if inStore: "store" else: "external (edit copies to store)") &
           " · " & tplName,
       metaRight: formatBytes(f.size),
       subtitle: sub,

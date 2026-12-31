@@ -537,31 +537,3 @@ proc deleteAgent*(name: string; root = ""): bool =
     return false
   removeDir(dir)
   true
-
-proc seedAgents*(force = false; root = ""): tuple[added, updated,
-    skipped: int] =
-  let dstBase = agentsDir(root).normalizedPath()
-  createDir(dstBase)
-  var srcRoot = ""
-  for assetDir in bundledAssetsDirs():
-    let candidate = (assetDir / "agents").normalizedPath()
-    if dirExists(candidate) and candidate != dstBase:
-      srcRoot = candidate
-      break
-  if srcRoot.len == 0:
-    return
-  for kind, path in walkDir(srcRoot):
-    if kind != pcDir or not fileExists(path / "AGENT.md"):
-      continue
-    let name = extractFilename(path)
-    let dst = dstBase / name
-    if dirExists(dst):
-      if force:
-        removeDir(dst)
-        copyDir(path, dst)
-        inc result.updated
-      else:
-        inc result.skipped
-    else:
-      copyDir(path, dst)
-      inc result.added

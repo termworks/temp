@@ -68,23 +68,6 @@ proc rulesDir*(root = ""): string =
 proc appliedStateFile*(root = ""): string =
   localStateDir(root) / "applied.json"
 
-proc bundledAssetsDirs*(): seq[string] =
-  let appDir = parentDir(getAppFilename())
-  let candidates = @[
-    getEnv("TEMP_ASSETS_DIR").strip(),
-    appDir / ".." / "share" / "temp",
-    appDir,
-    appDir / "config",
-    getCurrentDir() / "config",
-    configDir(),
-  ]
-  for candidate in candidates:
-    if candidate.len == 0:
-      continue
-    let norm = expandTilde(candidate).normalizedPath()
-    if dirExists(norm) and norm notin result:
-      result.add(norm)
-
 proc ensureStoreLayout*(root = ""): string =
   result = if root.len > 0: root else: dataRoot()
   for sub in ["templates", "agents", "skills", "rules", ".local"]:

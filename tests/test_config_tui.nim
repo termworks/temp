@@ -61,6 +61,13 @@ temp.on.apply(function(ctx)
   f:close()
 end)
 """)
+    let tplSrc = env.root / "nim-tpl"
+    createDir(tplSrc)
+    writeFile(tplSrc / "template.lua",
+        "local temp = require('temp')\ntemp.template('nim', { description = 'Nim', language = 'nim' })\n")
+    writeFile(tplSrc / "main.nim", "echo \"{{name}}\"\n")
+    discard installTemplate(tplSrc, root = env.dataDir)
+
     let target = env.root / "hooked_app"
     let r3 = env.runTemp(["new", "nim", target, "--no-git"])
     check r3.code == 0
@@ -72,7 +79,9 @@ end)
     defer: env.cleanup()
     discard ensureStoreLayout(env.dataDir)
 
-    discard seedTemplates(root = env.dataDir)
+    atomicWriteFile(templatesDir(env.dataDir) / "fol" / "template.lua",
+        "local temp = require('temp')\ntemp.template('fol', { description = 'FOL lib', language = 'fol' })\n")
+    atomicWriteFile(templatesDir(env.dataDir) / "fol" / "build.fol", "// build\n")
     agentRender.saveAgent("critic", StarterAgent.replace("$name",
         "critic").replace("$description", "Stateless reviewer"), env.dataDir)
     atomicWriteFile(skillsDir(env.dataDir) / "caveman" / "SKILL.md",

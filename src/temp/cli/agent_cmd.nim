@@ -29,10 +29,9 @@ Profiles:
   edit NAME                   edit AGENT.md in $EDITOR
   rm NAME                     remove an agent profile
   apply [--notes]             render profiles, link skills, and write rules locally
-  seed [--force]              seed shipped starter agents and skills into store
 
 Nested resources:
-  skill (sk)                  list|show|new|edit|rm|install|update|link|seed
+  skill (sk)                  list|show|new|edit|rm|install|update|link
   rule  (r)                   show|edit|set|apply|list|rm
 
 Targets: Claude Code, OpenCode, Gemini/Antigravity, Codex, Muse, and Magi.
@@ -66,7 +65,6 @@ Usage: temp skill <COMMAND> [--project|-p]
                               --exclude, --skip-audit, --no-link)
   update [NAME...]            refresh git-installed skills (--skip-audit, --no-link)
   link [--dry-run]            sync skills (symlink/copy) into configured targets
-  seed [--force]              seed shipped starter skills into store
 
 Global option:
   -p, --project               operate on current repo's .agents/skills instead of global store
@@ -161,7 +159,7 @@ proc handleSkillSub(argsIn: seq[string]) =
       echo arr.pretty()
       return
     if skills.len == 0:
-      notice("No skills in " & skBase & ". Install with `temp skill install SOURCE` or `temp skill seed`")
+      notice("No skills in " & skBase & ". Install with `temp skill install SOURCE` or create with `temp skill new NAME`")
       return
     if raw:
       for s in skills:
@@ -644,12 +642,6 @@ proc handleSkillSub(argsIn: seq[string]) =
         " copied, " & $lnk.removed & " removed")
     for s in lnk.skipped:
       caution("Left " & s & " alone: real folder, not managed (use `temp skill collect`)")
-  of "seed":
-    let force = popFlag(args, ["-f", "--force"])
-    rejectUnknownOptions(args)
-    let res = seedSkills(force)
-    discard linkSkills()
-    success("Skills seeded: +" & $res.added & " added, ~" & $res.updated & " updated")
   of "install":
     let all = popFlag(args, ["--all", "-y", "--yes"])
     let noLink = popFlag(args, ["--no-link"])
@@ -809,7 +801,7 @@ proc handleAgent*(argsIn: seq[string]) =
     rejectUnknownOptions(args)
     let profiles = listAgents()
     if profiles.len == 0:
-      notice("No agent profiles in store. Run `temp agent seed` or `temp agent new NAME`")
+      notice("No agent profiles in store. Run `temp agent new NAME` or `temp store init --from REPO`")
       return
     var rows: seq[seq[string]]
     for p in profiles:
@@ -875,11 +867,5 @@ proc handleAgent*(argsIn: seq[string]) =
     if verbose:
       for n in rep.notes:
         echo "  " & mute(n)
-  of "seed":
-    let force = popFlag(args, ["-f", "--force"])
-    rejectUnknownOptions(args)
-    let a = seedAgents(force)
-    let s = seedSkills(force)
-    success("Seeded agents(+" & $a.added & ") and skills(+" & $s.added & ")")
   else:
     die("Unknown agent command: " & cmd & " (run `temp agent --help`)", 2)
