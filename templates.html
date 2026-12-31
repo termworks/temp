@@ -175,9 +175,9 @@ directory and uses its final path component as the project name:</p>
 required. This means <code>.</code> always requires <code>--name</code>:</p>
 <pre><code class="language-sh">temp template apply go . --name new_app
 </code></pre>
-<p>Seed the bundled starter templates into your store (<code>~/.local/share/temp/templates</code>) with
-<code>temp init --seed</code> or <code>temp template seed</code>:</p>
-<pre><code class="language-sh">temp init --seed
+<p>Bootstrap your store (<code>~/.local/share/temp/templates</code>) from a git repository (<code>temp store init --from owner/repo</code>)
+or install/create templates individually:</p>
+<pre><code class="language-sh">temp store init --from owner/repo
 temp template list
 temp new go /tmp/my-go-tool --name my_go_tool
 temp new zig /tmp/my-zig-tool --name my_zig_tool
@@ -226,8 +226,6 @@ contents are installed into <code>~/.config/&lt;project&gt;/</code> — <code>co
 <p>The <code>config/</code> it installs is the one at the top of the checkout — asked of git, not assumed from
 the working directory — so it works from any directory in the tree. Each entry is mirrored on its
 own, so files you added to the destination yourself are left alone.</p>
-<p><code>temp</code> installs its own templates the same way: they live in <code>config/templates/</code> in the checkout,
-and <code>oslo make configs</code> puts them in <code>~/.config/temp/templates/</code>.</p>
 <h3 id="releasing"><a class="header" href="#releasing">Releasing</a></h3>
 <p>Every template ships the same <code>.github/workflows/release.yml</code>, and it is the same one in every
 language — only the build command and what goes in the tarball differ.</p>

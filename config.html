@@ -176,26 +176,17 @@ active settings. Pass <code>--no-config</code> (or set <code>TEMP_NO_CONFIG=1</c
 <tr><td><code>TEMP_DATA</code></td><td>Override the unified store path (default <code>$XDG_DATA_HOME/temp</code> or <code>~/.local/share/temp</code>)</td></tr>
 <tr><td><code>TEMP_TEMPLATE_DIR</code></td><td>Additional template root directory</td></tr>
 <tr><td><code>TEMP_SKILL_TARGETS</code></td><td>Colon-separated list of skill symlink target directories</td></tr>
-<tr><td><code>TEMP_ASSETS_DIR</code></td><td>Override bundled assets directory (templates, starter agents, starter skills)</td></tr>
 <tr><td><code>TEMP_NO_CONFIG</code></td><td>Skip loading <code>~/.config/temp/init.lua</code> when non-empty</td></tr>
 <tr><td><code>TEMP_LUA</code></td><td>Build-time path to static musl Lua libraries (used by <code>oslo make build</code>)</td></tr>
 </tbody></table>
 </div>
 <h2 id="template-roots"><a class="header" href="#template-roots">Template roots</a></h2>
-<p>Templates are <strong>not</strong> carried inside the binary. A <code>temp</code> checkout keeps bundled templates under
-<code>config/templates/</code>, and <code>oslo make configs</code> (or <code>oslo make install</code>) mirrors <code>config/</code> into
-<code>$XDG_CONFIG_HOME/temp/</code>:</p>
-<pre><code class="language-sh">oslo make configs                   # config/ -&gt; $XDG_CONFIG_HOME/temp
-oslo make configs --dest=/opt/temp
-</code></pre>
-<p>Each entry is mirrored individually so your own <code>init.lua</code> and custom templates are left untouched.</p>
+<p><code>temp</code> ships bare with no bundled templates — templates live in your unified store (<code>~/.local/share/temp/templates</code>,
+bootstrapped with <code>temp store init --from &lt;repo&gt;</code>, <code>temp template install</code>, or <code>temp template new</code>).</p>
 <p>Roots are searched in order, with later roots overriding earlier ones by name:</p>
-<pre><code class="language-text">$TEMP_TEMPLATE_DIR                   (when set)
-$TEMP_ASSETS_DIR/templates           (when set)
-&lt;binary&gt;/../share/temp/templates
-&lt;binary&gt;/config/templates
-./config/templates
-$TEMP_DATA/templates                 (store templates, wins)
+<pre><code class="language-text">$TEMP_DATA/templates                 (unified store)
+$XDG_CONFIG_HOME/temp/templates      (optional config-dir templates)
+$TEMP_TEMPLATE_DIR                   (when set, wins)
 </code></pre>
 <p>Any template registered directly in <code>~/.config/temp/init.lua</code> takes precedence over manifest files.</p>
 <h3 id="common--kinds-layers"><a class="header" href="#common--kinds-layers"><code>common/</code> &amp; <code>kinds/</code> layers</a></h3>
@@ -298,7 +289,7 @@ temp.tui.keys["d"] = false
 it rather than adding a second.</p>
 <pre><code class="language-lua">local temp = require("temp")
 
--- replace a bundled template outright
+-- replace a store template outright
 temp.template("go", { description = "my go template", language = "go" })
 
 -- add one whose files live outside every root: an absolute dir is taken as written

@@ -163,7 +163,7 @@ is completely language-neutral: templates scaffold Go, Rust, Nim, Python, C, C++
 Haskell, Crystal, Vala, Odin, V, C3, Carbon, Mojo, or any custom stack you add.</p>
 <h2 id="core-commands"><a class="header" href="#core-commands">Core commands</a></h2>
 <ul>
-<li><code>temp template ...</code> (<code>t</code>, <code>tpl</code>) — list, inspect, create, edit, install, seed, and apply templates</li>
+<li><code>temp template ...</code> (<code>t</code>, <code>tpl</code>) — list, inspect, create, edit, install, and apply templates</li>
 <li><code>temp new TEMPLATE TARGET [options]</code> — shortcut for <code>temp template apply</code></li>
 <li><code>temp agent ...</code> (<code>a</code>) — manage <code>AGENT.md</code> profiles and apply them across installed coding tools</li>
 <li><code>temp skill ...</code> (<code>sk</code>) — manage, install, update, and symlink <code>SKILL.md</code> bundles</li>
@@ -187,12 +187,12 @@ while iterating, use <code>oslo make build-gnu</code>.</p>
 oslo make build
 oslo make clean
 </code></pre>
-<p>Install the binary into <code>~/.local/bin</code> and mirror bundled assets from <code>config/</code> into
-<code>~/.config/temp</code>:</p>
+<p>Install the binary into <code>~/.local/bin</code>:</p>
 <pre><code class="language-sh">oslo make install
 </code></pre>
-<p>Initialize your unified store and seed the bundled templates, starter agents, and starter skills:</p>
-<pre><code class="language-sh">temp init --seed
+<p>Initialize your unified store (or clone your existing store repo):</p>
+<pre><code class="language-sh">temp init
+# or: temp store init --from owner/repo
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="templates"><a class="header" href="#templates">Templates</a></h1>
 <p>Templates are copied safely with conflict detection, optional dry-runs, Lua hooks, and explicit
@@ -217,9 +217,9 @@ directory and uses its final path component as the project name:</p>
 required. This means <code>.</code> always requires <code>--name</code>:</p>
 <pre><code class="language-sh">temp template apply go . --name new_app
 </code></pre>
-<p>Seed the bundled starter templates into your store (<code>~/.local/share/temp/templates</code>) with
-<code>temp init --seed</code> or <code>temp template seed</code>:</p>
-<pre><code class="language-sh">temp init --seed
+<p>Bootstrap your store (<code>~/.local/share/temp/templates</code>) from a git repository (<code>temp store init --from owner/repo</code>)
+or install/create templates individually:</p>
+<pre><code class="language-sh">temp store init --from owner/repo
 temp template list
 temp new go /tmp/my-go-tool --name my_go_tool
 temp new zig /tmp/my-zig-tool --name my_zig_tool
@@ -268,8 +268,6 @@ contents are installed into <code>~/.config/&lt;project&gt;/</code> — <code>co
 <p>The <code>config/</code> it installs is the one at the top of the checkout — asked of git, not assumed from
 the working directory — so it works from any directory in the tree. Each entry is mirrored on its
 own, so files you added to the destination yourself are left alone.</p>
-<p><code>temp</code> installs its own templates the same way: they live in <code>config/templates/</code> in the checkout,
-and <code>oslo make configs</code> puts them in <code>~/.config/temp/templates/</code>.</p>
 <h3 id="releasing"><a class="header" href="#releasing">Releasing</a></h3>
 <p>Every template ships the same <code>.github/workflows/release.yml</code>, and it is the same one in every
 language — only the build command and what goes in the tarball differ.</p>
@@ -401,7 +399,6 @@ temp agent show reviewer --render claude
 temp agent new reviewer "Reviews diffs for bugs"
 temp agent edit reviewer
 temp agent rm reviewer
-temp agent seed
 temp agent apply --notes
 </code></pre>
 <p><code>temp agent apply</code> renders each profile into every installed tool's native format, refreshes skill
@@ -449,7 +446,6 @@ temp skill install owner/repo --all --exclude "wip-*"    # batch install with gl
 temp skill update [NAME...]                              # refresh git-installed skills from upstream
 temp skill link [--dry-run]                              # sync skills (symlink or copy mode) into targets
 temp skill rm my-skill
-temp skill seed
 </code></pre>
 <h3 id="security-audit-ignore-filters-categories--project-mode"><a class="header" href="#security-audit-ignore-filters-categories--project-mode">Security audit, ignore filters, categories &amp; project mode</a></h3>
 <ul>
@@ -530,7 +526,7 @@ temp tui --snapshot
 <h2 id="layout"><a class="header" href="#layout">Layout</a></h2>
 <p>The dashboard is organized around four top-level tabs (<code>1 Templates · 2 Agents · 3 Skills · 4 Rules</code>):</p>
 <div class="table-wrapper"><table><thead><tr><th>Tab</th><th>Key</th><th>What it shows</th></tr></thead><tbody>
-<tr><td><strong>Templates</strong></td><td><code>1</code></td><td>store and bundled scaffolding templates, language, flavours, and description</td></tr>
+<tr><td><strong>Templates</strong></td><td><code>1</code></td><td>store scaffolding templates, language, flavours, and description</td></tr>
 <tr><td><strong>Agents</strong></td><td><code>2</code></td><td>canonical <code>AGENT.md</code> profiles and their rendered target status across tools</td></tr>
 <tr><td><strong>Skills</strong></td><td><code>3</code></td><td><code>SKILL.md</code> bundles, <code>agentskills.io</code> spec compliance, resource layout (<code>S/R/A</code>), and symlink status per tool</td></tr>
 <tr><td><strong>Rules</strong></td><td><code>4</code></td><td>global and named <code>AGENTS.md</code> rule scopes</td></tr>
@@ -569,7 +565,6 @@ pops back up.</p>
 <tr><td><code>X</code></td><td>Preview <code>&lt;available_skills&gt;</code> XML prompt catalog</td></tr>
 <tr><td><code>p</code></td><td>Apply agents, link skills, and write global rules locally</td></tr>
 <tr><td><code>A</code></td><td>Apply the selected template to a target directory</td></tr>
-<tr><td><code>B</code></td><td>Seed bundled templates, starter agents, and starter skills into the store</td></tr>
 <tr><td><code>S</code></td><td>Open the sync menu (`temp store pull</td></tr>
 <tr><td><code>/</code></td><td>Live filter the current list</td></tr>
 <tr><td><code>F</code> / <code>Ctrl-F</code></td><td>Global full-text search across templates, agents, skills, and rules (<code>Enter</code> jumps, <code>Ctrl-E</code> edits)</td></tr>
@@ -605,26 +600,17 @@ active settings. Pass <code>--no-config</code> (or set <code>TEMP_NO_CONFIG=1</c
 <tr><td><code>TEMP_DATA</code></td><td>Override the unified store path (default <code>$XDG_DATA_HOME/temp</code> or <code>~/.local/share/temp</code>)</td></tr>
 <tr><td><code>TEMP_TEMPLATE_DIR</code></td><td>Additional template root directory</td></tr>
 <tr><td><code>TEMP_SKILL_TARGETS</code></td><td>Colon-separated list of skill symlink target directories</td></tr>
-<tr><td><code>TEMP_ASSETS_DIR</code></td><td>Override bundled assets directory (templates, starter agents, starter skills)</td></tr>
 <tr><td><code>TEMP_NO_CONFIG</code></td><td>Skip loading <code>~/.config/temp/init.lua</code> when non-empty</td></tr>
 <tr><td><code>TEMP_LUA</code></td><td>Build-time path to static musl Lua libraries (used by <code>oslo make build</code>)</td></tr>
 </tbody></table>
 </div>
 <h2 id="template-roots"><a class="header" href="#template-roots">Template roots</a></h2>
-<p>Templates are <strong>not</strong> carried inside the binary. A <code>temp</code> checkout keeps bundled templates under
-<code>config/templates/</code>, and <code>oslo make configs</code> (or <code>oslo make install</code>) mirrors <code>config/</code> into
-<code>$XDG_CONFIG_HOME/temp/</code>:</p>
-<pre><code class="language-sh">oslo make configs                   # config/ -&gt; $XDG_CONFIG_HOME/temp
-oslo make configs --dest=/opt/temp
-</code></pre>
-<p>Each entry is mirrored individually so your own <code>init.lua</code> and custom templates are left untouched.</p>
+<p><code>temp</code> ships bare with no bundled templates — templates live in your unified store (<code>~/.local/share/temp/templates</code>,
+bootstrapped with <code>temp store init --from &lt;repo&gt;</code>, <code>temp template install</code>, or <code>temp template new</code>).</p>
 <p>Roots are searched in order, with later roots overriding earlier ones by name:</p>
-<pre><code class="language-text">$TEMP_TEMPLATE_DIR                   (when set)
-$TEMP_ASSETS_DIR/templates           (when set)
-&lt;binary&gt;/../share/temp/templates
-&lt;binary&gt;/config/templates
-./config/templates
-$TEMP_DATA/templates                 (store templates, wins)
+<pre><code class="language-text">$TEMP_DATA/templates                 (unified store)
+$XDG_CONFIG_HOME/temp/templates      (optional config-dir templates)
+$TEMP_TEMPLATE_DIR                   (when set, wins)
 </code></pre>
 <p>Any template registered directly in <code>~/.config/temp/init.lua</code> takes precedence over manifest files.</p>
 <h3 id="common--kinds-layers"><a class="header" href="#common--kinds-layers"><code>common/</code> &amp; <code>kinds/</code> layers</a></h3>
@@ -727,7 +713,7 @@ temp.tui.keys["d"] = false
 it rather than adding a second.</p>
 <pre><code class="language-lua">local temp = require("temp")
 
--- replace a bundled template outright
+-- replace a store template outright
 temp.template("go", { description = "my go template", language = "go" })
 
 -- add one whose files live outside every root: an absolute dir is taken as written

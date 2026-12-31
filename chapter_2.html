@@ -165,12 +165,12 @@ while iterating, use <code>oslo make build-gnu</code>.</p>
 oslo make build
 oslo make clean
 </code></pre>
-<p>Install the binary into <code>~/.local/bin</code> and mirror bundled assets from <code>config/</code> into
-<code>~/.config/temp</code>:</p>
+<p>Install the binary into <code>~/.local/bin</code>:</p>
 <pre><code class="language-sh">oslo make install
 </code></pre>
-<p>Initialize your unified store and seed the bundled templates, starter agents, and starter skills:</p>
-<pre><code class="language-sh">temp init --seed
+<p>Initialize your unified store (or clone your existing store repo):</p>
+<pre><code class="language-sh">temp init
+# or: temp store init --from owner/repo
 </code></pre>
 
                     </main>
